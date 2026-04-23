@@ -1,0 +1,2587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I Know A Guy</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body{background:#010810;overflow:hidden;font-family:'Courier New',monospace;color:#00C8FF;user-select:none;-webkit-user-select:none}
+#canvas{display:block;width:100vw;height:100vh;cursor:grab}
+#canvas:active{cursor:grabbing}
+#scanlines{position:fixed;inset:0;background:repeating-linear-gradient(to bottom,transparent 0px,transparent 2px,rgba(0,200,255,.012) 2px,rgba(0,200,255,.012) 4px);pointer-events:none;z-index:5}
+.corner{position:fixed;width:44px;height:44px;pointer-events:none;z-index:20}
+#c-tl{top:18px;left:18px;border-top:1.5px solid rgba(0,200,255,.55);border-left:1.5px solid rgba(0,200,255,.55)}
+#c-tr{top:18px;right:18px;border-top:1.5px solid rgba(0,200,255,.55);border-right:1.5px solid rgba(0,200,255,.55)}
+#c-bl{bottom:18px;left:18px;border-bottom:1.5px solid rgba(0,200,255,.55);border-left:1.5px solid rgba(0,200,255,.55)}
+#c-br{bottom:18px;right:18px;border-bottom:1.5px solid rgba(0,200,255,.55);border-right:1.5px solid rgba(0,200,255,.55)}
+#hud{position:fixed;top:26px;left:76px;pointer-events:none;z-index:20;line-height:1.75;transition:opacity .5s ease}
+.hud-title{font-size:22px;font-weight:bold;letter-spacing:9px;color:#00C8FF;text-shadow:0 0 14px rgba(0,200,255,.95),0 0 36px rgba(0,200,255,.3)}
+.hud-stat{font-size:9.5px;letter-spacing:2.5px;color:rgba(0,200,255,.42);text-transform:uppercase}
+#tooltip{position:fixed;pointer-events:none;z-index:50;background:rgba(1,8,16,.94);border:1px solid rgba(0,200,255,.4);padding:10px 16px;min-width:160px;max-width:300px;font-family:'Courier New',monospace;line-height:1.6;display:none;box-shadow:0 0 20px rgba(0,200,255,.12),inset 0 0 10px rgba(0,200,255,.03)}
+.tt-title{font-size:11px;font-weight:bold;letter-spacing:2px;color:#00C8FF;text-transform:uppercase}
+.tt-sub{font-size:8.5px;letter-spacing:1.5px;color:rgba(0,200,255,.45);text-transform:uppercase;margin-top:1px}
+.tt-divider{border:none;border-top:1px solid rgba(0,200,255,.15);margin:7px 0}
+.tt-count{font-size:26px;font-weight:bold;letter-spacing:2px;color:#00C8FF;text-shadow:0 0 12px rgba(0,200,255,.9);display:block;line-height:1}
+.tt-type{font-size:8px;letter-spacing:2px;color:rgba(0,200,255,.4);text-transform:uppercase;display:block;margin-top:3px}
+.tt-detail{font-size:8.5px;letter-spacing:.8px;color:rgba(0,200,255,.5);white-space:pre;margin-top:2px}
+#labels,#edge-labels{position:fixed;inset:0;pointer-events:none;z-index:15}
+.node-label{position:absolute;white-space:nowrap;pointer-events:none;transform:translateX(-50%);transition:opacity .25s ease}
+.node-label[data-type="institution"]{font-size:13px;letter-spacing:4px;color:#00C8FF;font-weight:bold;text-shadow:0 0 12px rgba(0,200,255,.85)}
+.node-label[data-type="company"]{font-size:12px;letter-spacing:3px;color:#00FF9A;font-weight:bold;text-shadow:0 0 12px rgba(0,255,154,.85)}
+.node-label[data-type="department"]{font-size:9px;letter-spacing:2px;color:rgba(0,200,255,.85);text-shadow:0 0 8px rgba(0,200,255,.65)}
+.node-label[data-type="person"]{font-size:8px;letter-spacing:1.2px;color:rgba(0,200,255,.75);text-shadow:0 0 6px rgba(0,200,255,.5)}
+.edge-label{position:absolute;white-space:nowrap;pointer-events:none;transform:translateX(-50%) translateY(-50%);font-size:7.5px;letter-spacing:1.5px;color:rgba(0,200,255,.35);text-transform:uppercase;transition:opacity .2s ease}
+#legend{position:fixed;bottom:26px;left:76px;pointer-events:none;z-index:20;line-height:1.9;transition:opacity .5s ease}
+.leg{font-size:8px;letter-spacing:1.5px;color:rgba(0,200,255,.28);text-transform:uppercase;display:flex;align-items:center;gap:7px}
+.leg-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+#hint{position:fixed;bottom:26px;right:76px;font-size:8px;letter-spacing:1.5px;color:rgba(0,200,255,.18);pointer-events:none;z-index:20;text-transform:uppercase;transition:opacity .5s ease}
+#excel-tip{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);font-family:'Courier New',monospace;font-size:7px;letter-spacing:1.5px;color:rgba(0,255,154,.18);pointer-events:none;z-index:20;text-transform:uppercase;white-space:nowrap}
+#sync-notif{position:fixed;top:26px;right:144px;z-index:55;font-family:'Courier New',monospace;font-size:10px;letter-spacing:2px;color:#00FF9A;text-transform:uppercase;background:rgba(1,8,16,.92);border:1px solid rgba(0,255,154,.4);border-radius:16px;padding:6px 16px;pointer-events:none;display:none;box-shadow:0 0 16px rgba(0,255,154,.2);transition:opacity .2s ease}
+
+/* ── Drill UI ── */
+#back-btn{
+  display:none;position:fixed;top:26px;right:76px;z-index:40;
+  background:rgba(1,8,16,.88);border:1px solid rgba(0,200,255,.5);
+  color:#00C8FF;font-family:'Courier New',monospace;font-size:9px;
+  letter-spacing:2.5px;text-transform:uppercase;padding:9px 20px;cursor:pointer;
+  box-shadow:0 0 18px rgba(0,200,255,.18);transition:background .2s,box-shadow .2s;
+}
+#back-btn:hover{background:rgba(0,200,255,.13);box-shadow:0 0 30px rgba(0,200,255,.35)}
+
+/* ── Holographic ID Card System ── */
+@keyframes holo-flicker{
+  0%,100%{box-shadow:0 0 8px rgba(0,200,255,.3),inset 0 0 8px rgba(0,200,255,.05)}
+  7%     {box-shadow:0 0 2px rgba(0,200,255,.08),inset 0 0 2px rgba(0,200,255,.02)}
+  8%     {box-shadow:0 0 8px rgba(0,200,255,.3),inset 0 0 8px rgba(0,200,255,.05)}
+  25%    {box-shadow:0 0 14px rgba(0,200,255,.45),inset 0 0 10px rgba(0,200,255,.08)}
+  32%    {box-shadow:0 0 2px rgba(0,200,255,.06),inset 0 0 1px rgba(0,200,255,.01)}
+  33%    {box-shadow:0 0 8px rgba(0,200,255,.3),inset 0 0 8px rgba(0,200,255,.05)}
+  73%    {box-shadow:0 0 16px rgba(0,200,255,.5),inset 0 0 12px rgba(0,200,255,.09)}
+  74%    {box-shadow:0 0 2px rgba(0,200,255,.06),inset 0 0 1px rgba(0,200,255,.01)}
+  75%    {box-shadow:0 0 8px rgba(0,200,255,.3),inset 0 0 8px rgba(0,200,255,.05)}
+}
+@keyframes float-card{
+  0%,100%{transform:translateY(0px)}
+  50%    {transform:translateY(-5px)}
+}
+@keyframes spin-ring{to{transform:rotate(360deg)}}
+@keyframes fc-in{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+
+/* Mini card */
+.mini-card{
+  position:absolute;width:88px;height:54px;pointer-events:auto;
+  background:rgba(2,13,26,.88);border:1px solid rgba(0,200,255,.38);border-radius:3px;
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  display:none;align-items:center;gap:6px;padding:5px 7px;
+  transform-origin:center center;
+  /* animation set dynamically via JS; avoids conflict with entry scale transition */
+}
+.mini-card .cb{position:absolute;width:7px;height:7px;border-color:rgba(0,200,255,.65);border-style:solid}
+.mini-card .cb.tl{top:2px;left:2px;border-width:1px 0 0 1px}
+.mini-card .cb.tr{top:2px;right:2px;border-width:1px 1px 0 0}
+.mini-card .cb.bl{bottom:2px;left:2px;border-width:0 0 1px 1px}
+.mini-card .cb.br{bottom:2px;right:2px;border-width:0 1px 1px 0}
+.mc-av{
+  width:26px;height:26px;border-radius:50%;flex-shrink:0;
+  background:rgba(0,200,255,.1);border:1px solid rgba(0,200,255,.45);
+  display:flex;align-items:center;justify-content:center;
+  font-size:7px;font-weight:bold;letter-spacing:.5px;color:#00C8FF;
+}
+.mc-body{flex:1;overflow:hidden;min-width:0}
+.mc-name{font-size:6.5px;font-weight:bold;letter-spacing:1px;color:#00C8FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+.mc-role{font-size:5.5px;letter-spacing:.4px;color:rgba(0,200,255,.48);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.mc-v{position:absolute;bottom:3px;right:5px;font-size:6px;color:#00FF9A;font-weight:bold}
+
+/* Full ID card */
+#id-card-full{
+  position:fixed;z-index:60;width:320px;display:none;
+  background:rgba(1,13,31,.94);
+  border:1px solid rgba(0,200,255,.38);border-radius:8px;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  padding:15px 17px 13px;font-family:'Courier New',monospace;
+  pointer-events:auto;cursor:default;
+  background-image:
+    repeating-linear-gradient(rgba(0,200,255,.025) 0 1px,transparent 1px 22px),
+    repeating-linear-gradient(90deg,rgba(0,200,255,.025) 0 1px,transparent 1px 22px);
+  animation:holo-flicker 3.2s ease-in-out infinite;
+}
+#id-card-full.fc-visible{display:block;animation:fc-in .18s ease-out forwards,holo-flicker 3.2s ease-in-out 0.18s infinite}
+#id-card-full .cb{position:absolute;width:11px;height:11px;border-color:rgba(0,200,255,.65);border-style:solid}
+#id-card-full .cb.tl{top:5px;left:5px;border-width:1.5px 0 0 1.5px}
+#id-card-full .cb.tr{top:5px;right:5px;border-width:1.5px 1.5px 0 0}
+#id-card-full .cb.bl{bottom:5px;left:5px;border-width:0 0 1.5px 1.5px}
+#id-card-full .cb.br{bottom:5px;right:5px;border-width:0 1.5px 1.5px 0}
+/* Full ID card layout classes */
+.fc-header{display:flex;gap:14px;align-items:flex-start;margin-bottom:10px}
+.fc-avatar-wrap{position:relative;flex-shrink:0;width:58px;height:58px}
+.fc-avatar{
+  width:58px;height:58px;border-radius:50%;
+  background:rgba(0,200,255,.1);border:1.5px solid rgba(0,200,255,.5);
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;font-weight:bold;color:#00C8FF;letter-spacing:1px;
+  text-shadow:0 0 10px rgba(0,200,255,.9);position:relative;z-index:1;
+}
+.fc-ring{
+  position:absolute;inset:-7px;border-radius:50%;
+  border:1px dashed rgba(0,200,255,.38);
+  animation:spin-ring 7s linear infinite;
+}
+.fc-ring2{
+  position:absolute;inset:-14px;border-radius:50%;
+  border:1px dashed rgba(0,200,255,.15);
+  animation:spin-ring 14s linear infinite reverse;
+}
+.fc-title{flex:1;padding-top:2px;min-width:0}
+.fc-name{font-size:11px;font-weight:bold;letter-spacing:2px;color:#00C8FF;text-transform:uppercase;text-shadow:0 0 8px rgba(0,200,255,.55);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-subtype{font-size:7px;letter-spacing:2px;color:rgba(0,200,255,.35);text-transform:uppercase;margin-top:3px}
+.fc-stars{display:flex;gap:5px;margin-top:8px}
+.fc-star{font-size:9px;color:rgba(0,200,255,.2)}
+.fc-star.on{color:#00C8FF;text-shadow:0 0 5px rgba(0,200,255,.8)}
+.fc-divider{height:1px;background:linear-gradient(90deg,transparent,rgba(0,200,255,.38) 15%,rgba(0,200,255,.38) 85%,transparent);margin-bottom:9px}
+.fc-rows{display:flex;flex-direction:column;gap:5px;margin-bottom:11px}
+.fc-row{display:flex;gap:8px;align-items:baseline}
+.fc-key{font-size:7px;letter-spacing:1.8px;color:rgba(0,200,255,.35);text-transform:uppercase;width:52px;flex-shrink:0}
+.fc-val{font-size:8px;letter-spacing:.7px;color:rgba(0,200,255,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-footer{display:flex;align-items:center;justify-content:space-between;padding-top:9px;border-top:1px solid rgba(0,200,255,.1)}
+.fc-barcode{
+  width:70px;height:22px;flex-shrink:0;
+  background:repeating-linear-gradient(90deg,
+    rgba(0,200,255,.5) 0,rgba(0,200,255,.5) 1.5px,transparent 1.5px,transparent 3px,
+    rgba(0,200,255,.5) 3px,rgba(0,200,255,.5) 4px,transparent 4px,transparent 7px,
+    rgba(0,200,255,.35) 7px,rgba(0,200,255,.35) 8px,transparent 8px,transparent 10px,
+    rgba(0,200,255,.5) 10px,rgba(0,200,255,.5) 11.5px,transparent 11.5px,transparent 14px,
+    rgba(0,200,255,.5) 14px,rgba(0,200,255,.5) 15px,transparent 15px,transparent 17.5px,
+    rgba(0,200,255,.35) 17.5px,rgba(0,200,255,.35) 19px,transparent 19px,transparent 21px,
+    rgba(0,200,255,.5) 21px,rgba(0,200,255,.5) 22px,transparent 22px,transparent 24.5px,
+    rgba(0,200,255,.5) 24.5px,rgba(0,200,255,.5) 26px,transparent 26px,transparent 28px,
+    rgba(0,200,255,.35) 28px,rgba(0,200,255,.35) 29px,transparent 29px,transparent 32px,
+    rgba(0,200,255,.5) 32px,rgba(0,200,255,.5) 33.5px,transparent 33.5px,transparent 36px,
+    rgba(0,200,255,.5) 36px,rgba(0,200,255,.5) 37px,transparent 37px,transparent 39.5px,
+    rgba(0,200,255,.35) 39.5px,rgba(0,200,255,.35) 41px,transparent 41px,transparent 44px,
+    rgba(0,200,255,.5) 44px,rgba(0,200,255,.5) 45px,transparent 45px,transparent 47px,
+    rgba(0,200,255,.5) 47px,rgba(0,200,255,.5) 48.5px,transparent 48.5px,transparent 51px,
+    rgba(0,200,255,.35) 51px,rgba(0,200,255,.35) 52px,transparent 52px,transparent 55px,
+    rgba(0,200,255,.5) 55px,rgba(0,200,255,.5) 56.5px,transparent 56.5px,transparent 59px,
+    rgba(0,200,255,.5) 59px,rgba(0,200,255,.5) 60px,transparent 60px,transparent 63px,
+    rgba(0,200,255,.35) 63px,rgba(0,200,255,.35) 64px,transparent 64px,transparent 66.5px,
+    rgba(0,200,255,.5) 66.5px,rgba(0,200,255,.5) 68px,transparent 68px,transparent 70px
+  );
+}
+.fc-id-block{text-align:right}
+.fc-id-label{font-size:7px;letter-spacing:1.5px;color:rgba(0,200,255,.38);text-transform:uppercase}
+.fc-id-verify{font-size:7.5px;letter-spacing:1.5px;color:#00FF9A;margin-top:2px}
+#breadcrumb{
+  display:none;position:fixed;top:26px;left:50%;transform:translateX(-50%);z-index:40;
+  font-size:8.5px;letter-spacing:3px;color:rgba(0,200,255,.55);text-transform:uppercase;
+  pointer-events:none;text-shadow:0 0 10px rgba(0,200,255,.4);
+}
+
+/* ── Data Management System ── */
+#fab-wrap{position:fixed;bottom:32px;right:32px;z-index:80;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}
+#fab-btn{width:56px;height:56px;border-radius:50%;background:#010d1f;border:1px solid #00C8FF;color:#00C8FF;font-size:28px;font-family:'Courier New',monospace;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 0 12px rgba(0,200,255,.4);transition:transform .25s ease,box-shadow .25s ease;pointer-events:auto;line-height:1}
+#fab-btn:hover{box-shadow:0 0 24px rgba(0,200,255,.7)}
+#fab-btn.open{transform:rotate(45deg)}
+#fab-menu{display:flex;flex-direction:column;gap:8px;align-items:flex-end;opacity:0;transform:translateY(10px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+#fab-menu.fab-visible{opacity:1;transform:translateY(0);pointer-events:auto}
+.fab-opt{background:#010d1f;border:1px solid rgba(0,200,255,.55);color:#00C8FF;font-family:'Courier New',monospace;font-size:8px;letter-spacing:2px;text-transform:uppercase;padding:9px 18px;cursor:pointer;white-space:nowrap;border-radius:3px;box-shadow:0 0 10px rgba(0,200,255,.15);transition:background .15s,box-shadow .15s}
+.fab-opt:hover{background:rgba(0,200,255,.1);box-shadow:0 0 18px rgba(0,200,255,.35)}
+.ep-overlay{position:fixed;inset:0;z-index:85;pointer-events:none;background:rgba(0,0,0,0)}
+.ep-overlay.ep-active{pointer-events:auto}
+.editor-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.95);z-index:90;width:460px;max-width:95vw;max-height:80vh;background:#010d1f;border:1px solid rgba(0,200,255,.35);border-radius:8px;box-shadow:0 0 30px rgba(0,200,255,.1);font-family:'Courier New',monospace;color:#00C8FF;display:none;flex-direction:column;opacity:0;transition:opacity .2s ease,transform .2s ease;background-image:repeating-linear-gradient(rgba(0,200,255,.018) 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,rgba(0,200,255,.018) 0 1px,transparent 1px 22px)}
+.editor-panel.ep-visible{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
+.ep-cb{position:absolute;width:11px;height:11px;border-color:rgba(0,200,255,.55);border-style:solid;pointer-events:none}
+.ep-cb.tl{top:6px;left:6px;border-width:1.5px 0 0 1.5px}
+.ep-cb.tr{top:6px;right:6px;border-width:1.5px 1.5px 0 0}
+.ep-cb.bl{bottom:6px;left:6px;border-width:0 0 1.5px 1.5px}
+.ep-cb.br{bottom:6px;right:6px;border-width:0 1.5px 1.5px 0}
+.ep-head{padding:18px 20px 12px;border-bottom:1px solid rgba(0,200,255,.12);flex-shrink:0}
+.ep-title{font-size:11px;font-weight:bold;letter-spacing:4px;color:#00C8FF;text-transform:uppercase;text-shadow:0 0 10px rgba(0,200,255,.5)}
+.ep-body{padding:16px 20px;overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:rgba(0,200,255,.3) transparent}
+.ep-body::-webkit-scrollbar{width:4px}.ep-body::-webkit-scrollbar-thumb{background:rgba(0,200,255,.3);border-radius:2px}
+.ep-field{margin-bottom:13px}
+.ep-label{font-size:9px;letter-spacing:2px;color:rgba(0,200,255,.5);text-transform:uppercase;display:block;margin-bottom:5px}
+.ep-input,.ep-select{width:100%;background:#020d1a;border:1px solid rgba(0,200,255,.28);color:#00C8FF;font-family:'Courier New',monospace;font-size:10px;letter-spacing:.5px;border-radius:4px;padding:7px 10px;outline:none;transition:border-color .15s,box-shadow .15s;box-sizing:border-box}
+.ep-input:focus,.ep-select:focus{border-color:#00C8FF;box-shadow:0 0 8px rgba(0,200,255,.2)}
+.ep-select option{background:#010d1f;color:#00C8FF}
+.ep-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ep-slider{width:100%;accent-color:#00C8FF;cursor:pointer;margin-top:4px}
+.ep-color-row{display:flex;gap:10px}
+.ep-color-btn{flex:1;padding:8px 6px;background:#020d1a;border:1px solid rgba(0,200,255,.28);color:rgba(0,200,255,.5);font-family:'Courier New',monospace;font-size:8.5px;letter-spacing:1.5px;cursor:pointer;border-radius:4px;transition:all .15s;text-transform:uppercase}
+.ep-color-btn.ep-active{background:rgba(0,200,255,.1);border-color:#00C8FF;color:#00C8FF;box-shadow:0 0 8px rgba(0,200,255,.2)}
+.ep-color-btn.green.ep-active{background:rgba(0,255,154,.07);border-color:#00FF9A;color:#00FF9A;box-shadow:0 0 8px rgba(0,255,154,.2)}
+.ep-section{font-size:8px;letter-spacing:2px;color:rgba(0,200,255,.28);text-transform:uppercase;margin:14px 0 8px;padding-bottom:5px;border-bottom:1px solid rgba(0,200,255,.1)}
+.ep-conn-list{max-height:130px;overflow-y:auto;border:1px solid rgba(0,200,255,.18);border-radius:4px;padding:5px;scrollbar-width:thin;scrollbar-color:rgba(0,200,255,.2) transparent}
+.ep-conn-list::-webkit-scrollbar{width:3px}.ep-conn-list::-webkit-scrollbar-thumb{background:rgba(0,200,255,.2);border-radius:2px}
+.ep-conn-row{display:flex;align-items:center;gap:7px;padding:4px 4px;border-radius:3px;min-width:0}
+.ep-conn-row:hover{background:rgba(0,200,255,.05)}
+.ep-conn-row input[type=checkbox]{accent-color:#00C8FF;cursor:pointer;flex-shrink:0}
+.ep-conn-name{font-size:8px;letter-spacing:.4px;color:rgba(0,200,255,.7);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ep-conn-rel{width:78px;background:#020d1a;border:1px solid rgba(0,200,255,.18);color:#00C8FF;font-family:'Courier New',monospace;font-size:7.5px;padding:3px 5px;border-radius:3px;flex-shrink:0;box-sizing:border-box}
+.ep-stars-row{display:flex;gap:10px;align-items:center;margin-top:4px}
+.ep-star{font-size:18px;color:rgba(0,200,255,.2);cursor:pointer;transition:color .1s,text-shadow .1s;user-select:none}
+.ep-star.on{color:#00C8FF;text-shadow:0 0 6px rgba(0,200,255,.7)}
+.ep-foot{padding:13px 20px;border-top:1px solid rgba(0,200,255,.12);display:flex;gap:10px;flex-shrink:0;align-items:center}
+.ep-btn{font-family:'Courier New',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:9px 16px;border-radius:4px;cursor:pointer;transition:all .15s}
+.ep-btn-save{background:rgba(0,255,154,.07);border:1px solid #00FF9A;color:#00FF9A}
+.ep-btn-save:hover{background:rgba(0,255,154,.17);box-shadow:0 0 10px rgba(0,255,154,.25)}
+.ep-btn-cancel{background:rgba(0,200,255,.04);border:1px solid rgba(0,200,255,.32);color:rgba(0,200,255,.6)}
+.ep-btn-cancel:hover{background:rgba(0,200,255,.1)}
+.ep-btn-delete{background:rgba(255,50,50,.05);border:1px solid rgba(255,60,60,.65);color:rgba(255,80,80,.9);margin-left:auto}
+.ep-btn-delete:hover{background:rgba(255,60,60,.14);box-shadow:0 0 10px rgba(255,60,60,.2)}
+
+/* ── Pathfinder Panel ── */
+@keyframes pf-pulse{0%,100%{box-shadow:0 0 8px rgba(0,200,255,.4),0 0 2px rgba(0,200,255,.2)}50%{box-shadow:0 0 22px rgba(0,200,255,.85),0 0 8px rgba(0,200,255,.55)}}
+#pf-wrap{position:fixed;bottom:104px;right:32px;z-index:40;display:flex;flex-direction:column-reverse;align-items:flex-end;pointer-events:none}
+#pf-pill{font-family:'Courier New',monospace;font-size:9px;font-weight:bold;letter-spacing:3px;color:#00C8FF;text-transform:uppercase;padding:8px 22px;background:rgba(1,8,16,.92);border:1px solid rgba(0,200,255,.5);border-radius:20px;cursor:pointer;pointer-events:auto;animation:pf-pulse 2.5s ease-in-out infinite;white-space:nowrap;transition:background .2s}
+#pf-pill:hover{background:rgba(0,200,255,.1)}
+#pf-panel{display:none;width:480px;max-width:96vw;background:rgba(1,8,16,.97);border:1px solid rgba(0,200,255,.38);border-radius:6px;padding:16px 18px 14px;font-family:'Courier New',monospace;pointer-events:auto;margin-bottom:8px;box-shadow:0 0 30px rgba(0,200,255,.1)}
+#pf-panel.pf-open{display:block}
+.pf-title{font-size:11px;font-weight:bold;letter-spacing:5px;color:#00C8FF;text-transform:uppercase;text-shadow:0 0 10px rgba(0,200,255,.6);margin-bottom:12px}
+.pf-inputs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.pf-input-wrap{position:relative}
+.pf-lbl{font-size:8px;letter-spacing:2px;color:rgba(0,200,255,.45);text-transform:uppercase;display:block;margin-bottom:4px}
+.pf-input{width:100%;background:#020d1a;border:1px solid rgba(0,200,255,.28);color:#00C8FF;font-family:'Courier New',monospace;font-size:9px;letter-spacing:.5px;border-radius:4px;padding:7px 10px;outline:none;box-sizing:border-box;transition:border-color .15s}
+.pf-input:focus{border-color:#00C8FF}
+.pf-input.pf-sel{border-color:rgba(0,200,255,.7)}
+.pf-dd{position:absolute;top:100%;left:0;right:0;z-index:200;background:#010d1f;border:1px solid rgba(0,200,255,.3);border-top:none;border-radius:0 0 4px 4px;max-height:160px;overflow-y:auto;display:none}
+.pf-dd.pf-open{display:block}
+.pf-dd-item{padding:6px 10px;font-size:9px;letter-spacing:.5px;color:rgba(0,200,255,.8);cursor:pointer;border-bottom:1px solid rgba(0,200,255,.07)}
+.pf-dd-item:hover{background:rgba(0,200,255,.1)}
+.pf-dd-item em{font-style:normal;font-size:7.5px;opacity:.4;margin-left:5px;letter-spacing:0}
+.pf-btns{display:flex;gap:10px;margin-bottom:12px}
+.pf-btn-find{flex:1;padding:8px 16px;background:rgba(0,255,154,.07);border:1px solid #00FF9A;color:#00FF9A;font-family:'Courier New',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;border-radius:4px;transition:background .15s}
+.pf-btn-find:hover:not(:disabled){background:rgba(0,255,154,.17)}
+.pf-btn-find:disabled{opacity:.3;cursor:default}
+.pf-btn-clear{padding:8px 14px;background:transparent;border:1px solid rgba(0,200,255,.28);color:rgba(0,200,255,.5);font-family:'Courier New',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;border-radius:4px}
+.pf-btn-clear:hover{background:rgba(0,200,255,.07)}
+#pf-result{min-height:22px;font-size:9px}
+.pf-chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.pf-hop-n{padding:4px 10px;background:rgba(0,200,255,.1);border:1px solid rgba(0,200,255,.5);border-radius:3px;color:#00C8FF;font-size:9px;letter-spacing:1px;text-transform:uppercase}
+.pf-hop-e{color:rgba(0,200,255,.35);font-size:7.5px;letter-spacing:1px;text-transform:uppercase;padding:0 2px}
+.pf-no-path{color:#FF4444;font-size:9px;letter-spacing:2px;text-transform:uppercase}
+.pf-hops{font-size:8px;letter-spacing:1px;color:rgba(0,200,255,.4);margin-top:6px;text-transform:uppercase}
+
+/* ── Gesture Mode ── */
+#gm-toggle{
+  position:fixed;bottom:32px;left:32px;z-index:45;
+  font-family:'Courier New',monospace;font-size:9px;font-weight:bold;letter-spacing:3px;
+  color:rgba(0,200,255,.7);text-transform:uppercase;padding:8px 18px;
+  background:rgba(1,8,16,.88);border:1px solid rgba(0,200,255,.35);border-radius:20px;
+  cursor:pointer;transition:color .2s,border-color .2s,background .2s,box-shadow .2s;
+}
+#gm-toggle:hover{background:rgba(0,200,255,.08);border-color:rgba(0,200,255,.6)}
+#gm-toggle.gm-active{color:#00FF9A;border-color:rgba(0,255,154,.7);box-shadow:0 0 18px rgba(0,255,154,.35)}
+#gm-overlay{
+  position:fixed;bottom:80px;left:32px;z-index:44;
+  display:none;flex-direction:column;align-items:flex-start;gap:6px;
+}
+#gm-feed{
+  position:relative;width:240px;height:180px;
+  background:#010810;border:1px solid rgba(0,200,255,.35);overflow:hidden;
+  box-shadow:0 0 20px rgba(0,200,255,.12);
+}
+#gm-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.7;transform:scaleX(-1)}
+#gm-canvas{position:absolute;inset:0;width:240px;height:180px}
+.gm-cb{position:absolute;width:12px;height:12px;pointer-events:none}
+.gm-cb.tl{top:4px;left:4px;border-top:1.5px solid rgba(0,200,255,.7);border-left:1.5px solid rgba(0,200,255,.7)}
+.gm-cb.tr{top:4px;right:4px;border-top:1.5px solid rgba(0,200,255,.7);border-right:1.5px solid rgba(0,200,255,.7)}
+.gm-cb.bl{bottom:4px;left:4px;border-bottom:1.5px solid rgba(0,200,255,.7);border-left:1.5px solid rgba(0,200,255,.7)}
+.gm-cb.br{bottom:4px;right:4px;border-bottom:1.5px solid rgba(0,200,255,.7);border-right:1.5px solid rgba(0,200,255,.7)}
+#gm-hud{
+  font-family:'Courier New',monospace;font-size:7.5px;letter-spacing:1.5px;
+  color:rgba(0,200,255,.7);text-transform:uppercase;padding:0 2px;
+  pointer-events:none;
+}
+#gm-cursor{
+  position:fixed;pointer-events:none;z-index:60;display:none;
+  transform:translate(-50%,-50%);
+}
+#gm-cursor::before,#gm-cursor::after{
+  content:'';position:absolute;background:rgba(0,200,255,.9);
+}
+#gm-cursor::before{width:2px;height:16px;top:50%;left:50%;transform:translate(-50%,-50%)}
+#gm-cursor::after{width:16px;height:2px;top:50%;left:50%;transform:translate(-50%,-50%)}
+#gm-dwell{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+#gm-flash{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  z-index:65;pointer-events:none;display:none;
+  font-family:'Courier New',monospace;font-size:22px;font-weight:bold;
+  letter-spacing:8px;color:#00C8FF;text-transform:uppercase;
+  text-shadow:0 0 30px rgba(0,200,255,.95),0 0 60px rgba(0,200,255,.4);
+  transition:opacity .3s ease;
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<div id="scanlines"></div>
+<div id="c-tl" class="corner"></div><div id="c-tr" class="corner"></div>
+<div id="c-bl" class="corner"></div><div id="c-br" class="corner"></div>
+
+<div id="hud">
+  <div class="hud-title">I KNOW A GUY</div>
+  <div class="hud-stat">ENTITIES ▸ <span id="ent-count">—</span></div>
+  <div class="hud-stat">LINKS    ▸ <span id="lnk-count">—</span></div>
+  <div class="hud-stat" style="margin-top:6px;color:rgba(0,200,255,.16)">CLICK BUBBLE TO ENTER · DBL-CLICK RESET</div>
+</div>
+
+<div id="breadcrumb"></div>
+<button id="back-btn">← EXIT</button>
+
+<!-- Pathfinder -->
+<div id="pf-wrap">
+  <button id="pf-pill">PATHFINDER</button>
+  <div id="pf-panel">
+    <div class="pf-title">⟨ PATHFINDER ⟩</div>
+    <div class="pf-inputs">
+      <div class="pf-input-wrap">
+        <label class="pf-lbl">FROM</label>
+        <input id="pf-from-input" class="pf-input" placeholder="ENTER NAME..." autocomplete="off">
+        <div id="pf-from-dd" class="pf-dd"></div>
+      </div>
+      <div class="pf-input-wrap">
+        <label class="pf-lbl">TO</label>
+        <input id="pf-to-input" class="pf-input" placeholder="ENTER NAME..." autocomplete="off">
+        <div id="pf-to-dd" class="pf-dd"></div>
+      </div>
+    </div>
+    <div class="pf-btns">
+      <button id="pf-find-btn" class="pf-btn-find" disabled>FIND PATH</button>
+      <button id="pf-clear-btn" class="pf-btn-clear">CLEAR</button>
+    </div>
+    <div id="pf-result"></div>
+  </div>
+</div>
+<div id="tooltip"></div>
+<div id="labels"></div>
+<div id="edge-labels"></div>
+
+<div id="legend">
+  <div class="leg"><div class="leg-dot" style="background:#00C8FF;box-shadow:0 0 5px #00C8FF"></div>INSTITUTION / PERSON</div>
+  <div class="leg"><div class="leg-dot" style="background:#00FF9A;box-shadow:0 0 5px #00FF9A"></div>COMPANY</div>
+</div>
+<div id="hint">2-FINGER ORBIT · SHIFT PAN · ⌘ ZOOM · CLICK BUBBLE TO ENTER</div>
+<div id="excel-tip">EXCEL SYNC ACTIVE · SAVE IN EXCEL TO UPDATE LIVE</div>
+<div id="sync-notif">↻ DATA SYNCED FROM EXCEL</div>
+
+<div id="id-card-full">
+  <span class="cb tl"></span><span class="cb tr"></span>
+  <span class="cb bl"></span><span class="cb br"></span>
+</div>
+
+<!-- FAB -->
+<div id="fab-wrap">
+  <div id="fab-menu">
+    <button class="fab-opt" id="fab-add-bubble">ADD BUBBLE</button>
+    <button class="fab-opt" id="fab-add-person">ADD PERSON / DEPT</button>
+    <button class="fab-opt" id="fab-raw-data">RAW DATA</button>
+  </div>
+  <button id="fab-btn">+</button>
+</div>
+
+<!-- RAW DATA overlay -->
+<div id="raw-panel" style="display:none;position:fixed;inset:0;z-index:90;background:rgba(1,8,16,.96);flex-direction:column;font-family:'Courier New',monospace;color:rgba(0,200,255,.85);">
+  <div style="display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid rgba(0,200,255,.18);">
+    <span style="font-size:11px;letter-spacing:2px;font-weight:700;">RAW DATA</span>
+    <button id="rd-tab-nodes" style="font-family:inherit;font-size:9px;letter-spacing:1px;padding:4px 10px;background:rgba(0,200,255,.15);border:1px solid rgba(0,200,255,.4);color:rgba(0,200,255,.9);cursor:pointer;">NODES</button>
+    <button id="rd-tab-edges" style="font-family:inherit;font-size:9px;letter-spacing:1px;padding:4px 10px;background:transparent;border:1px solid rgba(0,200,255,.2);color:rgba(0,200,255,.5);cursor:pointer;">EDGES</button>
+    <div style="flex:1"></div>
+    <a id="rd-export" href="/api/export" download="data.xlsx" style="font-family:inherit;font-size:9px;letter-spacing:1px;padding:4px 10px;background:rgba(0,255,154,.1);border:1px solid rgba(0,255,154,.4);color:rgba(0,255,154,.9);text-decoration:none;cursor:pointer;">EXPORT XLSX</a>
+    <label style="font-family:inherit;font-size:9px;letter-spacing:1px;padding:4px 10px;background:rgba(0,200,255,.1);border:1px solid rgba(0,200,255,.4);color:rgba(0,200,255,.9);cursor:pointer;">IMPORT XLSX<input id="rd-import-file" type="file" accept=".xlsx" style="display:none"></label>
+    <button id="rd-close" style="font-family:inherit;font-size:11px;padding:4px 10px;background:transparent;border:1px solid rgba(0,200,255,.3);color:rgba(0,200,255,.7);cursor:pointer;">✕</button>
+  </div>
+  <div id="rd-table-wrap" style="flex:1;overflow:auto;padding:12px 20px;"></div>
+</div>
+<div id="ep-overlay" class="ep-overlay"></div>
+
+<!-- Bubble Editor -->
+<div id="bubble-panel" class="editor-panel">
+  <span class="ep-cb tl"></span><span class="ep-cb tr"></span>
+  <span class="ep-cb bl"></span><span class="ep-cb br"></span>
+  <div class="ep-head"><div class="ep-title" id="bubble-panel-title">ADD BUBBLE</div></div>
+  <div class="ep-body" id="bubble-panel-body"></div>
+  <div class="ep-foot">
+    <button class="ep-btn ep-btn-save" id="bubble-save">SAVE</button>
+    <button class="ep-btn ep-btn-cancel" id="bubble-cancel">CANCEL</button>
+    <button class="ep-btn ep-btn-delete" id="bubble-delete" style="display:none">DELETE</button>
+  </div>
+</div>
+
+<!-- Gesture Mode UI -->
+<button id="gm-toggle">✋ GESTURE</button>
+<div id="gm-overlay">
+  <div id="gm-feed">
+    <video id="gm-video" playsinline muted></video>
+    <canvas id="gm-canvas" width="240" height="180"></canvas>
+    <span class="gm-cb tl"></span><span class="gm-cb tr"></span>
+    <span class="gm-cb bl"></span><span class="gm-cb br"></span>
+  </div>
+  <div id="gm-hud">INITIALIZING...</div>
+</div>
+<div id="gm-cursor"><canvas id="gm-dwell" width="60" height="60"></canvas></div>
+<div id="gm-flash"></div>
+
+<!-- Person / Dept Editor -->
+<div id="person-panel" class="editor-panel">
+  <span class="ep-cb tl"></span><span class="ep-cb tr"></span>
+  <span class="ep-cb bl"></span><span class="ep-cb br"></span>
+  <div class="ep-head"><div class="ep-title" id="person-panel-title">ADD PERSON / DEPT</div></div>
+  <div class="ep-body" id="person-panel-body"></div>
+  <div class="ep-foot">
+    <button class="ep-btn ep-btn-save" id="person-save">SAVE</button>
+    <button class="ep-btn ep-btn-cancel" id="person-cancel">CANCEL</button>
+    <button class="ep-btn ep-btn-delete" id="person-delete" style="display:none">DELETE</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// MediaPipe CDN loader — load asynchronously, hide button on failure
+(function(){
+  if(/Mobi|Android/i.test(navigator.userAgent)){return;}
+  var s1=document.createElement('script');
+  s1.src='https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js';
+  s1.crossOrigin='anonymous';
+  var s2=document.createElement('script');
+  s2.src='https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js';
+  s2.crossOrigin='anonymous';
+  var failed=false;
+  function onFail(){if(failed)return;failed=true;var b=document.getElementById('gm-toggle');if(b)b.style.display='none';}
+  s1.onerror=onFail; s2.onerror=onFail;
+  document.head.appendChild(s1);
+  document.head.appendChild(s2);
+})();
+</script>
+<script>
+'use strict';
+
+// ── RENDERER ─────────────────────────────────────────────────
+const canvas   = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x010810);
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.5, 6000);
+const pivot  = new THREE.Group();
+scene.add(pivot);
+
+// ── ORBIT STATE ───────────────────────────────────────────────
+const HOME_TARGET = new THREE.Vector3(22, -18, 38);
+const HOME_THETA  = -0.2, HOME_PHI = 1.1, HOME_RADIUS = 480;
+
+const orbitTarget = new THREE.Vector3(22, -18, 38);
+let orbitTheta = HOME_THETA, orbitPhi = HOME_PHI, orbitRadius = HOME_RADIUS;
+let velTheta = 0, velPhi = 0;
+
+let sceneReady = false;
+
+function applyCameraOrbit() {
+    camera.position.copy(orbitTarget).add(
+        new THREE.Vector3().setFromSpherical(new THREE.Spherical(orbitRadius, orbitPhi, orbitTheta))
+    );
+    camera.lookAt(orbitTarget);
+    if (sceneReady) updateLabels();
+}
+applyCameraOrbit();
+
+// ── LERP HELPER ───────────────────────────────────────────────
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+// ── ID CARD SYSTEM ────────────────────────────────────────────
+const fullCardEl = document.getElementById('id-card-full');
+let hoveredPersonNode = null;
+let mouseOverFullCard = false;
+
+function showFullCard(node, sx, sy) {
+    if (!node.raw) return;
+    const raw = node.raw;
+    hoveredPersonNode = node;
+
+    const stars = [1,2,3,4,5].map(n=>
+        `<span class="fc-star${n<=(raw.stars||3)?' on':''}">${n<=(raw.stars||3)?'●':'○'}</span>`
+    ).join('');
+    const deg = raw.degree
+        ? raw.degree + (raw.graduated ? ', ' + raw.graduated : '')
+        : '—';
+    const roleAt = raw.employer
+        ? (raw.role||'Employee') + ' @ ' + (nodeMap[raw.employer]
+            ? nodeMap[raw.employer].label : raw.employer)
+        : raw.role || '—';
+
+    fullCardEl.innerHTML =
+        '<span class="cb tl"></span><span class="cb tr"></span>' +
+        '<span class="cb bl"></span><span class="cb br"></span>' +
+        '<div class="fc-header">' +
+            '<div class="fc-avatar-wrap">' +
+                `<div class="fc-avatar">${raw.initials||node.label.slice(0,2)}</div>` +
+                '<div class="fc-ring"></div>' +
+                '<div class="fc-ring2"></div>' +
+            '</div>' +
+            '<div class="fc-title">' +
+                `<div class="fc-name">${node.label}</div>` +
+                `<div class="fc-subtype">PERSON · ${raw.connections||0} CONNECTIONS</div>` +
+                `<div class="fc-stars">${stars}</div>` +
+            '</div>' +
+        '</div>' +
+        '<div class="fc-divider"></div>' +
+        '<div class="fc-rows">' +
+            `<div class="fc-row"><span class="fc-key">DEGREE</span><span class="fc-val">${deg}</span></div>` +
+            `<div class="fc-row"><span class="fc-key">ROLE</span><span class="fc-val">${roleAt}</span></div>` +
+            `<div class="fc-row"><span class="fc-key">TEAM</span><span class="fc-val">${raw.team||'—'}</span></div>` +
+            `<div class="fc-row"><span class="fc-key">TENURE</span><span class="fc-val">${raw.tenure||'—'}</span></div>` +
+        '</div>' +
+        '<div class="fc-footer">' +
+            '<div class="fc-barcode"></div>' +
+            '<div class="fc-id-block">' +
+                `<div class="fc-id-label">IKAG ID · ${raw.id.toUpperCase()}</div>` +
+                '<div class="fc-id-verify">IKAG ID · VERIFIED ✓</div>' +
+            '</div>' +
+        '</div>';
+
+    const cardW=322, cardH=238;
+    let cx = sx + 8;
+    let cy = sy - cardH/2;
+    cx = Math.min(Math.max(cx, 8), window.innerWidth  - cardW - 8);
+    cy = Math.min(Math.max(cy, 8), window.innerHeight - cardH - 8);
+    fullCardEl.style.left = cx+'px';
+    fullCardEl.style.top  = cy+'px';
+    fullCardEl.classList.remove('fc-visible');
+    void fullCardEl.offsetWidth;
+    fullCardEl.classList.add('fc-visible');
+}
+
+function hideFullCard() {
+    if (!hoveredPersonNode) return;
+    hoveredPersonNode = null;
+    fullCardEl.classList.remove('fc-visible');
+}
+fullCardEl.addEventListener('mouseenter', () => { mouseOverFullCard = true; });
+fullCardEl.addEventListener('mouseleave', () => { mouseOverFullCard = false; hideFullCard(); });
+
+// ============================================================
+//  DATA + SCENE
+// ============================================================
+function fibPos(center, r, index, total) {
+    if (total <= 1) return [center[0], center[1]+r*0.4, center[2]];
+    const gr = (1 + Math.sqrt(5)) / 2;
+    const theta = Math.acos(1 - 2*(index+0.5)/total);
+    const phi   = 2*Math.PI*index/gr;
+    return [
+        center[0] + r*Math.sin(theta)*Math.cos(phi),
+        center[1] + r*Math.sin(theta)*Math.sin(phi),
+        center[2] + r*Math.cos(theta),
+    ];
+}
+function bubbleRoot(n) { return n.parent || n.id; }
+
+let CLUSTERS = [], INNERS = [], ALL_NODES = [], nodeMap = {}, EDGES = [];
+
+const labelsEl   = document.getElementById('labels');
+const edgeLabsEl = document.getElementById('edge-labels');
+const floatDelays = [0, -1.1, -2.2, -0.7, -1.8, -0.4, -1.5, -2.6, -0.9, -2.0];
+
+function makeClusterTexture(id, abbrev, color, symbolStyle) {
+    const S=512, cv=document.createElement('canvas');
+    cv.width=cv.height=S;
+    const c=cv.getContext('2d');
+    const hex='#'+color.toString(16).padStart(6,'0');
+    const faint=hex+'22', mid=hex+'77', bright=hex+'CC';
+    c.beginPath(); c.arc(S/2,S/2,S*.44,0,Math.PI*2);
+    c.strokeStyle=mid; c.lineWidth=2; c.stroke();
+    for(let i=0;i<24;i++){
+        const a=(i/24)*Math.PI*2, r0=S*.44;
+        const len=i%6===0?S*.065:i%2===0?S*.03:S*.014;
+        c.beginPath(); c.moveTo(S/2+r0*Math.cos(a),S/2+r0*Math.sin(a));
+        c.lineTo(S/2+(r0-len)*Math.cos(a),S/2+(r0-len)*Math.sin(a));
+        c.strokeStyle=i%6===0?bright:mid; c.lineWidth=i%6===0?2:1; c.stroke();
+    }
+    c.beginPath(); c.arc(S/2,S/2,S*.3,0,Math.PI*2);
+    c.strokeStyle=faint; c.lineWidth=1; c.stroke();
+    c.setLineDash([3,9]); c.strokeStyle=faint; c.lineWidth=1;
+    c.beginPath(); c.moveTo(S/2,0); c.lineTo(S/2,S); c.moveTo(0,S/2); c.lineTo(S,S/2); c.stroke();
+    c.setLineDash([]);
+    if(symbolStyle==='shield'){
+        c.strokeStyle=mid; c.lineWidth=3;
+        const pw=S*.28,ph=S*.32,px=S/2-S*.14,py=S*.1;
+        c.beginPath(); c.moveTo(px,py); c.lineTo(px+pw,py); c.lineTo(px+pw,py+ph*.65);
+        c.bezierCurveTo(px+pw,py+ph*.95,px+pw/2,py+ph*1.08,px+pw/2,py+ph*1.12);
+        c.bezierCurveTo(px+pw/2,py+ph*1.08,px,py+ph*.95,px,py+ph*.65);
+        c.closePath(); c.stroke();
+    } else if(symbolStyle==='cross'){
+        c.strokeStyle=mid; c.lineWidth=6;
+        c.beginPath(); c.moveTo(S/2,S*.1); c.lineTo(S/2,S*.46); c.moveTo(S*.34,S*.28); c.lineTo(S*.66,S*.28); c.stroke();
+        c.strokeStyle=hex+'44'; c.lineWidth=2;
+        c.beginPath(); c.moveTo(S*.38,S*.12); c.lineTo(S*.62,S*.44); c.moveTo(S*.62,S*.12); c.lineTo(S*.38,S*.44); c.stroke();
+    } else if(symbolStyle==='arc'){
+        c.strokeStyle=mid; c.lineWidth=8;
+        c.beginPath(); c.arc(S/2,S*.3,S*.2,0.55,Math.PI*2-0.12); c.stroke();
+        const ex=S/2+S*.2*Math.cos(0.55),ey=S*.3+S*.2*Math.sin(0.55);
+        c.beginPath(); c.moveTo(S/2,S*.3); c.lineTo(ex,ey); c.stroke();
+    } else if(symbolStyle==='squares'){
+        const sq=S*.12,gap=S*.025,ox=S/2-sq-gap/2,oy=S*.14;
+        c.fillStyle=mid;
+        c.fillRect(ox,oy,sq,sq); c.fillRect(ox+sq+gap,oy,sq,sq);
+        c.fillRect(ox,oy+sq+gap,sq,sq); c.fillRect(ox+sq+gap,oy+sq+gap,sq,sq);
+    } else if(symbolStyle==='infinity'){
+        c.fillStyle=mid; c.shadowColor=hex; c.shadowBlur=14;
+        c.font=`bold ${S*.24}px Georgia,serif`;
+        c.textAlign='center'; c.textBaseline='middle';
+        c.fillText('∞',S/2,S*.3); c.shadowBlur=0;
+    }
+    c.fillStyle=bright; c.shadowColor=hex; c.shadowBlur=18;
+    c.font=`bold ${S*.19}px 'Courier New',monospace`;
+    c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(abbrev,S/2,S*.72); c.shadowBlur=0;
+    return new THREE.CanvasTexture(cv);
+}
+
+// ── Favicon loader with fallback ──────────────────────────────
+function _loadFavicon(domain, onSuccess){
+    if(!domain) return;
+    const loader=new THREE.TextureLoader();
+    loader.load(
+        `https://www.google.com/s2/favicons?domain=${domain}&sz=64`,
+        tex=>{ tex.minFilter=THREE.LinearFilter; tex.magFilter=THREE.LinearFilter; onSuccess(tex); },
+        undefined,
+        ()=>{}  // silent fallback — keep existing material
+    );
+}
+
+// Extract unique vertices from IcosahedronGeometry for vertex-dot Points
+function extractUniqueVerts(geo) {
+    const pos = geo.attributes.position;
+    const seen = new Map();
+    const arr  = [];
+    for (let i=0; i<pos.count; i++) {
+        const x = +pos.getX(i).toFixed(3);
+        const y = +pos.getY(i).toFixed(3);
+        const z = +pos.getZ(i).toFixed(3);
+        const key = `${x},${y},${z}`;
+        if (!seen.has(key)) { seen.set(key,true); arr.push(x,y,z); }
+    }
+    return new Float32Array(arr);
+}
+
+const nodeMeshes = [];
+const edgeLines  = [];
+
+// Pathfinder state — declared here so animate() can reference them immediately
+let _pfHighlight = null;
+let _pfTravelers = [];
+
+// ── STAR FIELD (one-time) ─────────────────────────────────────
+{
+    const pos = new Float32Array(500*3);
+    for(let i=0;i<500*3;i++) pos[i]=(Math.random()-.5)*2800;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    scene.add(new THREE.Points(geo,new THREE.PointsMaterial({
+        color:0x1a3a6a,size:1.5,transparent:true,opacity:0.55
+    })));
+}
+
+// ============================================================
+//  buildScene — rebuild everything from flat server data
+// ============================================================
+function buildScene(rawNodes, rawEdges) {
+    CLUSTERS.forEach(cl=>{ if(cl.group) pivot.remove(cl.group); });
+    INNERS.forEach(n=>{ if(n.group) pivot.remove(n.group); });
+    edgeLines.forEach(({line})=>pivot.remove(line));
+    CLUSTERS.length=0; INNERS.length=0; ALL_NODES.length=0; EDGES.length=0;
+    edgeLines.length=0; nodeMeshes.length=0;
+    Object.keys(nodeMap).forEach(k=>delete nodeMap[k]);
+    labelsEl.innerHTML=''; edgeLabsEl.innerHTML='';
+    sceneReady=false;
+
+    rawNodes.filter(n=>n.type==='institution'||n.type==='company').forEach(b=>{
+        CLUSTERS.push({
+            id:b.id, label:(b.label||b.id).toUpperCase(), type:b.type,
+            r:+b.r||35, coreR:b.type==='institution'?10:7,
+            pos:[+b.x||0,+b.y||0,+b.z||0],
+            abbrev:b.ticker||b.id.slice(0,4).toUpperCase(),
+            symbol:b.symbol||'text',
+            color:(b.colorTheme==='green')?0x00FF9A:0x00C8FF,
+            domain:b.domain||'',
+            info:[b.location,b.size,b.founded?`Founded ${b.founded}`:null,b.notes].filter(Boolean).join('\n'),
+            _shellScale:1,_coreOpacity:1,_dotOpacity:0,_outerFade:1,
+        });
+    });
+
+    const byBubble={};
+    rawNodes.filter(n=>n.type==='department'||n.type==='person')
+            .forEach(n=>{ (byBubble[n.parentBubble]=byBubble[n.parentBubble]||[]).push(n); });
+    CLUSTERS.forEach(cl=>{
+        const grp=byBubble[cl.id]||[];
+        const depts=grp.filter(n=>n.type==='department');
+        const people=grp.filter(n=>n.type==='person');
+        depts.forEach((d,i)=>{
+            INNERS.push({
+                id:d.id, label:(d.label||d.id).toUpperCase(), type:'department', r:4.5,
+                pos:fibPos(cl.pos,cl.r*0.44,i,depts.length),
+                drillPos:fibPos(cl.pos,68,i,depts.length), parent:cl.id,
+                domain:cl.domain||'',
+                info:[d.fullName,
+                      d.undergrads?`${(+d.undergrads).toLocaleString()} Undergrads`:null,
+                      d.graduates?`${(+d.graduates).toLocaleString()} Grad Students`:null,
+                      d.faculty?`${d.faculty} Faculty`:null,
+                      d.rank?`Ranking: ${d.rank}`:null,
+                      d.founded?`Founded ${d.founded}`:null,
+                ].filter(Boolean).join('\n'),
+            });
+        });
+        people.forEach((p,i)=>{
+            const empCl=CLUSTERS.find(c=>c.id===p.employer);
+            INNERS.push({
+                id:p.id, label:(p.label||p.id).toUpperCase(), type:'person', r:2.8,
+                pos:fibPos(cl.pos,cl.r*0.65,i,people.length),
+                drillPos:fibPos(cl.pos,108,i,people.length), parent:cl.id,
+                info:[
+                    p.degree?`${p.degree}, Class of ${p.graduated||'—'}`:null,
+                    p.employer?`${p.role||'Employee'} @ ${empCl?empCl.label:p.employer}`:null,
+                    p.team?`Team: ${p.team}`:null, p.gpa?`GPA ${p.gpa}`:null, p.notes||null,
+                ].filter(Boolean).join('\n'),
+                raw:p,
+            });
+        });
+    });
+
+    ALL_NODES.push(...CLUSTERS,...INNERS);
+    ALL_NODES.forEach(n=>{ nodeMap[n.id]=n; });
+
+    rawEdges.forEach(e=>{
+        const fn=nodeMap[e.from],tn=nodeMap[e.to]; if(!fn||!tn) return;
+        const strong=(+e.strong===1);
+        const fa=bubbleRoot(fn),ta=bubbleRoot(tn);
+        EDGES.push({
+            id:e.id||`e_${e.from}_${e.to}`,from:e.from,to:e.to,
+            type:strong?'custom':'structural',
+            label:e.label||'',count:+e.count||1,
+            tooltip:e.tooltip||e.label||'',
+            sameBubble:fa===ta,bubbleId:fa,
+        });
+    });
+
+    CLUSTERS.forEach((cl,idx)=>{
+        cl.index=idx;
+        const grp=new THREE.Group(); grp.position.set(...cl.pos); pivot.add(grp); cl.group=grp;
+        const fillMat=new THREE.MeshBasicMaterial({color:cl.color,transparent:true,opacity:0.04,side:THREE.FrontSide,blending:THREE.AdditiveBlending,depthWrite:false});
+        grp.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(cl.r,64,32),fillMat),{raycast:()=>{}})); cl.fillMat=fillMat;
+        const icoGeo=new THREE.IcosahedronGeometry(cl.r,2);
+        const wireMat=new THREE.LineBasicMaterial({color:cl.color,transparent:true,opacity:0.18,blending:THREE.AdditiveBlending,depthWrite:false});
+        const wire=new THREE.LineSegments(new THREE.WireframeGeometry(icoGeo),wireMat); wire.raycast=()=>{}; grp.add(wire); cl.wireMat=wireMat;
+        const dotGeo=new THREE.BufferGeometry(); dotGeo.setAttribute('position',new THREE.BufferAttribute(extractUniqueVerts(icoGeo),3));
+        const dotMat=new THREE.PointsMaterial({color:cl.color,size:2.2,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:false});
+        const dots=new THREE.Points(dotGeo,dotMat); dots.raycast=()=>{}; grp.add(dots); cl.dotMat=dotMat;
+        const glowMat=new THREE.MeshBasicMaterial({color:cl.color,transparent:true,opacity:0.025,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
+        grp.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(cl.r*1.06,32,16),glowMat),{raycast:()=>{}})); cl.glowMat=glowMat;
+        const coreMat=new THREE.MeshBasicMaterial({color:cl.color,transparent:true,opacity:1.0});
+        const coreMesh=new THREE.Mesh(new THREE.SphereGeometry(cl.coreR,48,24),coreMat);
+        coreMesh.userData.node=cl; grp.add(coreMesh); nodeMeshes.push(coreMesh); cl.mesh=coreMesh; cl.coreMat=coreMat;
+        if(cl.domain){ _loadFavicon(cl.domain, tex=>{ coreMat.map=tex; coreMat.needsUpdate=true; }); }
+        const haloMat=new THREE.MeshBasicMaterial({color:cl.color,transparent:true,opacity:0.07,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
+        grp.add(new THREE.Mesh(new THREE.SphereGeometry(cl.coreR*2.5,16,8),haloMat)); cl.haloMat=haloMat;
+        const spriteMat=new THREE.SpriteMaterial({map:makeClusterTexture(cl.id,cl.abbrev,cl.color,cl.symbol),transparent:true,opacity:0.72,blending:THREE.AdditiveBlending,depthWrite:false});
+        const sprite=new THREE.Sprite(spriteMat); sprite.scale.set(cl.r*1.1,cl.r*1.1,1); grp.add(sprite); cl.spriteMat=spriteMat;
+        cl._shellScale=1; cl._coreOpacity=1; cl._dotOpacity=0; cl._outerFade=1;
+    });
+
+    INNERS.forEach((node,idx)=>{
+        node.index=CLUSTERS.length+idx;
+        const hex=node.type==='department'?0x0099CC:0x00C8FF;
+        const grp=new THREE.Group(); grp.position.set(...node.pos); pivot.add(grp); node.group=grp;
+        if(node.type==='person'){
+            const mesh=new THREE.Mesh(new THREE.SphereGeometry(0.1,4,2),new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:0}));
+            mesh.visible=false; mesh.raycast=()=>{}; mesh.userData.node=node; grp.add(mesh); node.mesh=mesh; node.haloMat=null;
+        } else {
+            const deptMat=new THREE.MeshBasicMaterial({color:hex});
+            const mesh=new THREE.Mesh(new THREE.SphereGeometry(node.r,48,24),deptMat);
+            mesh.userData.node=node; grp.add(mesh); nodeMeshes.push(mesh); node.mesh=mesh;
+            if(node.domain){ _loadFavicon(node.domain, tex=>{ deptMat.map=tex; deptMat.transparent=true; deptMat.needsUpdate=true; }); }
+            const haloMat=new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:0.07,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
+            grp.add(new THREE.Mesh(new THREE.SphereGeometry(node.r*2.6,16,8),haloMat)); node.haloMat=haloMat;
+        }
+    });
+
+    EDGES.forEach(edge=>{
+        const fn=nodeMap[edge.from],tn=nodeMap[edge.to]; if(!fn||!tn) return;
+        const bright=edge.type!=='structural';
+        const col=bright?(tn.color||(tn.type==='company'?0x00FF9A:0x00C8FF)):0x004488;
+        edge.baseOp=bright?0.55:0.22;
+        edge.mat=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:edge.baseOp,blending:THREE.AdditiveBlending,depthWrite:false});
+        edge.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...fn.pos),new THREE.Vector3(...tn.pos)]),edge.mat);
+        edge.phase=Math.random()*Math.PI*2; edge.speed=0.6+Math.random()*.9;
+        pivot.add(edge.line); edgeLines.push({line:edge.line,edge});
+    });
+
+    ALL_NODES.forEach(node=>{
+        const d=document.createElement('div'); d.className='node-label';
+        d.setAttribute('data-type',node.type); d.textContent=node.label;
+        labelsEl.appendChild(d); node.labelDiv=d;
+    });
+    EDGES.forEach(edge=>{
+        if(!edge.label||!edge.line) return;
+        const d=document.createElement('div'); d.className='edge-label'; d.textContent=edge.label;
+        edgeLabsEl.appendChild(d); edge.labelDiv=d;
+    });
+
+    INNERS.forEach(node=>{
+        if(node.type!=='person'||!node.raw) return;
+        _createMiniCard(node);
+    });
+
+    _updateHUD();
+    sceneReady=true;
+}
+
+// ============================================================
+//  init() — fetch data from server, build scene
+// ============================================================
+async function init() {
+    try {
+        const res=await fetch('/api/data');
+        const {nodes,edges}=await res.json();
+        buildScene(nodes,edges);
+    } catch(err) {
+        console.error('Failed to load data from server:',err);
+    }
+}
+
+// ============================================================
+//  rebuildScene — live-sync rebuild preserving camera & drill state
+// ============================================================
+let _syncNotifTimer = null;
+function _showSyncNotif() {
+    const el = document.getElementById('sync-notif');
+    if (!el) return;
+    clearTimeout(_syncNotifTimer);
+    el.style.display = 'block';
+    el.style.opacity = '1';
+    _syncNotifTimer = setTimeout(() => {
+        el.style.opacity = '0';
+        _syncNotifTimer = setTimeout(() => { el.style.display = 'none'; }, 400);
+    }, 2000);
+}
+
+function rebuildScene(newNodes, newEdges) {
+    // Remember drill context before tear-down
+    const wasInsideId = (drillState && drillState.phase === 'inside') ? drillState.cl.id : null;
+
+    // If inside a cluster, exit cleanly first (hide drill UI, restore globals)
+    if (drillState) {
+        if (drillState.phase === 'inside') {
+            backBtn.style.display    = 'none';
+            breadcrumb.style.display = 'none';
+            hudEl.style.opacity      = '1';
+            legendEl.style.opacity   = '1';
+            hintEl.style.opacity     = '1';
+            // Hide all mini cards immediately
+            INNERS.filter(n => n.parent === drillState.cl.id && n.type === 'person').forEach(n => {
+                if (n.miniCard) { clearTimeout(n._cardTimer); n.miniCard.style.display = 'none'; }
+            });
+        }
+        drillState = null;
+        zoomActive = false;
+    }
+
+    // Dispose Three.js objects before removal to prevent memory leaks
+    CLUSTERS.forEach(cl => {
+        if (cl.group) {
+            cl.group.traverse(obj => {
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) { if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose()); else obj.material.dispose(); }
+            });
+            pivot.remove(cl.group);
+        }
+    });
+    INNERS.forEach(n => {
+        if (n.group) {
+            n.group.traverse(obj => {
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) { if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose()); else obj.material.dispose(); }
+            });
+            pivot.remove(n.group);
+        }
+    });
+    edgeLines.forEach(({line}) => {
+        if (line.geometry) line.geometry.dispose();
+        if (line.material) line.material.dispose();
+        pivot.remove(line);
+    });
+
+    // Clear pathfinder highlight state (references are about to be invalid)
+    _pfHighlight = null;
+    _pfTravelers = [];
+
+    // Rebuild with fresh data — buildScene clears arrays and DOM labels internally
+    buildScene(newNodes, newEdges);
+
+    // Snap back into the same cluster if we were inside one
+    if (wasInsideId) {
+        const cl = CLUSTERS.find(c => c.id === wasInsideId);
+        if (cl) {
+            // Set drill state directly to 'inside' — no camera animation, just snap
+            drillState = { cl, phase: 'inside' };
+            // Position camera inside the cluster
+            orbitTarget.set(...cl.pos);
+            orbitRadius = DRILL_R;
+            applyCameraOrbit();
+            // Run the finishEntry UI setup
+            finishEntry();
+        }
+    }
+
+    _showSyncNotif();
+}
+
+// ── SSE live-sync connection ───────────────────────────────────
+(function() {
+    const evtSource = new EventSource('/api/stream');
+    evtSource.onmessage = (event) => {
+        try {
+            const data = JSON.parse(event.data);
+            rebuildScene(data.nodes, data.edges);
+        } catch(e) {
+            console.error('SSE parse error:', e);
+        }
+    };
+    evtSource.onerror = () => {
+        // Browser auto-reconnects; no action needed
+    };
+})();
+
+// ============================================================
+//  persistData() — push current state to server
+// ============================================================
+async function persistData() {
+    const nodes=[];
+    CLUSTERS.forEach(cl=>{
+        nodes.push({id:cl.id,label:cl.label,type:cl.type,
+            ticker:cl.abbrev,symbol:cl.symbol,domain:cl.domain||'',
+            x:cl.pos[0],y:cl.pos[1],z:cl.pos[2],r:cl.r,
+            colorTheme:cl.color===0x00FF9A?'green':'blue',notes:cl.info||''});
+    });
+    INNERS.forEach(node=>{
+        const base={id:node.id,label:node.label,type:node.type,parentBubble:node.parent};
+        if(node.type==='person'&&node.raw){
+            const r=node.raw;
+            Object.assign(base,{initials:r.initials||'',degree:r.degree||'',role:r.role||'',
+                team:r.team||'',tenure:r.tenure||'',stars:r.stars||0,
+                connections:r.connections||0,employer:r.employer||'',
+                parentDept:r.dept||'',graduated:r.graduated||'',gpa:r.gpa||'',notes:r.notes||''});
+        }
+        nodes.push(base);
+    });
+    const edges=EDGES.map(e=>({id:e.id||`e_${e.from}_${e.to}`,from:e.from,to:e.to,
+        label:e.label||'',strong:e.type!=='structural'?1:0,count:e.count||1,tooltip:e.tooltip||''}));
+    try {
+        await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nodes,edges})});
+    } catch(err){ console.error('persistData failed:',err); }
+}
+
+// ============================================================
+//  DRILL-DOWN SYSTEM
+// ============================================================
+const SHELL_SCL = 8.5;  // wireframe scale when camera is inside
+const DOT_OP    = 0.88; // vertex dot opacity when fully inside
+const DRILL_R   = 165;  // camera orbitRadius inside bubble
+
+let drillState = null;  // null | { cl, phase: 'entering'|'inside'|'exiting' }
+
+const backBtn    = document.getElementById('back-btn');
+const breadcrumb = document.getElementById('breadcrumb');
+const hudEl      = document.getElementById('hud');
+const legendEl   = document.getElementById('legend');
+const hintEl     = document.getElementById('hint');
+
+backBtn.addEventListener('click', exitBubble);
+
+function enterBubble(cl) {
+    if (drillState) return;
+    _pfClearHighlight();
+    drillState = { cl, phase:'entering' };
+    velTheta = velPhi = 0;
+    zoomPos.set(...cl.pos);
+    zoomRadTarget = DRILL_R;
+    zoomActive    = true;
+    lastInteractMs = performance.now();
+}
+
+function finishEntry() {
+    drillState.phase = 'inside';
+    const cl = drillState.cl;
+    backBtn.textContent      = `← EXIT ${cl.label}`;
+    backBtn.style.display    = 'block';
+    breadcrumb.textContent   = `INSIDE: ${cl.label}`;
+    breadcrumb.style.display = 'block';
+    hudEl.style.opacity      = '0.22';
+    legendEl.style.opacity   = '0.22';
+    hintEl.style.opacity     = '0';
+    const _pfW=document.getElementById('pf-wrap'); if(_pfW) _pfW.style.display='none';
+    const _gmT=document.getElementById('gm-toggle'); if(_gmT) _gmT.style.display='none';
+    const _gmO=document.getElementById('gm-overlay'); if(_gmO) _gmO.style.display='none';
+
+    // Staggered mini card scale-in
+    const personNodes = INNERS.filter(n => n.parent === cl.id && n.type === 'person');
+    personNodes.forEach((n, i) => {
+        if (!n.miniCard) return;
+        n.miniCard.style.display    = 'flex';
+        n.miniCard.style.opacity    = '0';
+        n.miniCard.style.transform  = 'scale(0.08)';
+        n.miniCard.style.transition = 'none';
+        n.miniCard.style.animation  = 'holo-flicker 4s ease-in-out infinite';
+        clearTimeout(n._cardTimer);
+        n._cardTimer = setTimeout(() => {
+            n.miniCard.style.transition = 'opacity 0.38s ease-out, transform 0.38s ease-out';
+            n.miniCard.style.opacity    = '1';
+            n.miniCard.style.transform  = 'scale(1)';
+            n._cardTimer = setTimeout(() => {
+                n.miniCard.style.transition = '';
+                n.miniCard.style.transform  = '';
+                n.miniCard.style.animation  =
+                    `holo-flicker 4s ease-in-out ${n._floatDelay}s infinite,` +
+                    `float-card 3.5s ease-in-out ${n._floatDelay}s infinite`;
+            }, 400);
+        }, i * 80);
+    });
+}
+
+function exitBubble() {
+    if (!drillState || drillState.phase==='exiting') return;
+    const cl = drillState.cl;
+    drillState.phase = 'exiting';
+    hideFullCard();
+    backBtn.style.display    = 'none';
+    breadcrumb.style.display = 'none';
+    hudEl.style.opacity      = '1';
+    legendEl.style.opacity   = '1';
+    hintEl.style.opacity     = '1';
+
+    // Fade out mini cards
+    INNERS.filter(n => n.parent === cl.id && n.type === 'person').forEach(n => {
+        if (!n.miniCard) return;
+        clearTimeout(n._cardTimer);
+        n.miniCard.style.animation  = 'none';
+        n.miniCard.style.transition = 'opacity 0.28s ease-in, transform 0.28s ease-in';
+        n.miniCard.style.opacity    = '0';
+        n.miniCard.style.transform  = 'scale(0.08)';
+        n._cardTimer = setTimeout(() => {
+            n.miniCard.style.display    = 'none';
+            n.miniCard.style.transition = '';
+        }, 300);
+    });
+
+    zoomPos.copy(HOME_TARGET);
+    zoomRadTarget = HOME_RADIUS;
+    zoomActive    = true;
+    lastInteractMs = performance.now();
+}
+
+function finishExit() {
+    // Hard-reset ALL drill animation state so the next entry is clean
+    const cl = drillState.cl;
+    cl.mesh.visible = true;
+
+    // Restore drilled cluster
+    cl._shellScale  = 1;  cl.group.scale.setScalar(1);
+    cl._coreOpacity = 1;  cl.coreMat.opacity = 1;
+    cl._dotOpacity  = 0;  cl.dotMat.opacity  = 0;
+    cl.spriteMat.opacity = 0.72;
+    cl.wireMat.opacity   = 0.18;
+    cl.fillMat.opacity   = 0.04;
+
+    // Restore all other clusters
+    CLUSTERS.forEach(other => {
+        if (other.id === cl.id) return;
+        other._outerFade = 1;
+        other.group.visible    = true;
+        other.wireMat.opacity  = 0.18;
+        other.fillMat.opacity  = 0.04;
+        other.glowMat.opacity  = 0.025;
+        other.haloMat.opacity  = 0.07;
+        other.spriteMat.opacity= 0.72;
+    });
+
+    // Restore inner nodes to outerPos + update edge geometry
+    INNERS.filter(n => n.parent === cl.id).forEach(n => {
+        n.group.position.set(...n.pos);
+    });
+    updateEdgeGeometry(cl.id);
+
+    // Restore edge visibility
+    EDGES.forEach(edge => {
+        if (!edge.mat||!edge.line) return;
+        edge.mat.opacity  = edge.baseOp;
+        edge.line.visible = true;
+    });
+
+    drillState = null;
+    const _pfW=document.getElementById('pf-wrap'); if(_pfW) _pfW.style.display='flex';
+    const _gmT=document.getElementById('gm-toggle'); if(_gmT) _gmT.style.display='';
+    const _gmO=document.getElementById('gm-overlay');
+    if(_gmO && typeof _gmActive!=='undefined' && _gmActive) _gmO.style.display='flex';
+}
+
+// Rebuild line positions for edges touching bubble's inner nodes
+function updateEdgeGeometry(bubbleId) {
+    EDGES.forEach(edge => {
+        if (!edge.line) return;
+        const fn = nodeMap[edge.from], tn = nodeMap[edge.to];
+        if (!fn||!tn) return;
+        if (fn.parent !== bubbleId && tn.parent !== bubbleId) return;
+        const fp = fn.group ? fn.group.position : new THREE.Vector3(...fn.pos);
+        const tp = tn.group ? tn.group.position : new THREE.Vector3(...tn.pos);
+        const attr = edge.line.geometry.attributes.position;
+        attr.setXYZ(0, fp.x, fp.y, fp.z);
+        attr.setXYZ(1, tp.x, tp.y, tp.z);
+        attr.needsUpdate = true;
+    });
+}
+
+// ============================================================
+//  INTERACTION
+// ============================================================
+let isDragging=false, dragDist=0, lastInteractMs=0;
+let lastMouse={x:0,y:0};
+let zoomActive=false;
+const zoomPos=new THREE.Vector3(22,-18,38); let zoomRadTarget=480;
+
+const raycaster=new THREE.Raycaster();
+raycaster.params.Line.threshold=4;
+const mouseNDC=new THREE.Vector2();
+const tooltip=document.getElementById('tooltip');
+
+canvas.addEventListener('wheel',e=>{
+    e.preventDefault(); e.stopImmediatePropagation(); if(!drillState) zoomActive=false;
+    if(e.metaKey){
+        const minR=drillState?55:150;
+        orbitRadius=Math.max(minR,Math.min(1100,orbitRadius*Math.pow(1.001,e.deltaY)));
+        applyCameraOrbit();
+    } else if(e.shiftKey){
+        const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd);
+        const right=new THREE.Vector3().crossVectors(fwd,camera.up).normalize();
+        const up2=new THREE.Vector3().crossVectors(right,fwd).normalize();
+        const spd=orbitRadius*.001, pv=new THREE.Vector3();
+        pv.addScaledVector(right,e.deltaX*spd); pv.addScaledVector(up2,-e.deltaY*spd);
+        orbitTarget.add(pv); applyCameraOrbit();
+    } else if(e.deltaX!==0){
+        orbitTheta+=e.deltaX*.003;
+        orbitPhi=Math.max(.05,Math.min(Math.PI*.95,orbitPhi+e.deltaY*.003));
+        applyCameraOrbit();
+    }
+    lastInteractMs=performance.now();
+},{passive:false,capture:true});
+
+canvas.addEventListener('mousedown',e=>{isDragging=true;if(!drillState)zoomActive=false;dragDist=0;lastMouse={x:e.clientX,y:e.clientY};velTheta=velPhi=0;lastInteractMs=performance.now();hideFullCard();});
+canvas.addEventListener('mousemove',e=>{
+    mouseNDC.x=(e.clientX/window.innerWidth)*2-1;
+    mouseNDC.y=-(e.clientY/window.innerHeight)*2+1;
+    tooltip.style.left=(e.clientX+17)+'px'; tooltip.style.top=(e.clientY-9)+'px';
+    if(!isDragging) return;
+    const dx=e.clientX-lastMouse.x, dy=e.clientY-lastMouse.y;
+    dragDist+=Math.abs(dx)+Math.abs(dy);
+    orbitTheta-=dx*.005; orbitPhi=Math.max(.05,Math.min(Math.PI*.95,orbitPhi-dy*.005));
+    applyCameraOrbit(); velTheta=-dx*.005; velPhi=-dy*.005;
+    lastMouse={x:e.clientX,y:e.clientY}; lastInteractMs=performance.now();
+});
+canvas.addEventListener('mouseup',()=>{isDragging=false;});
+canvas.addEventListener('mouseleave',()=>{isDragging=false;});
+
+canvas.addEventListener('click',()=>{
+    if(dragDist>6) return;
+    raycaster.setFromCamera(mouseNDC,camera);
+    const hits=raycaster.intersectObjects(nodeMeshes.filter(m=>m.visible));
+    if(!hits.length) return;
+    const node=hits[0].object.userData.node;
+    if(!drillState && (node.type==='institution'||node.type==='company')){
+        const cl=CLUSTERS.find(c=>c.id===node.id);
+        if(cl) enterBubble(cl);
+    }
+});
+canvas.addEventListener('dblclick',()=>{
+    if(drillState){ exitBubble(); return; }
+    raycaster.setFromCamera(mouseNDC,camera);
+    const dbHits=raycaster.intersectObjects(nodeMeshes.filter(m=>m.visible));
+    if(dbHits.length){
+        const dbNode=dbHits[0].object.userData.node;
+        if(dbNode.type==='institution'||dbNode.type==='company'){openBubblePanel(dbNode.id);return;}
+    }
+    zoomPos.copy(HOME_TARGET); zoomRadTarget=HOME_RADIUS; zoomActive=true; lastInteractMs=performance.now();
+});
+canvas.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+
+let lastTouch=null;
+canvas.addEventListener('touchstart',e=>{e.preventDefault();lastTouch={x:e.touches[0].clientX,y:e.touches[0].clientY};velTheta=velPhi=0;zoomActive=false;lastInteractMs=performance.now();},{passive:false});
+canvas.addEventListener('touchmove',e=>{
+    e.preventDefault();
+    const dx=e.touches[0].clientX-lastTouch.x, dy=e.touches[0].clientY-lastTouch.y;
+    orbitTheta-=dx*.005; orbitPhi=Math.max(.05,Math.min(Math.PI*.95,orbitPhi-dy*.005));
+    applyCameraOrbit(); velTheta=-dx*.005; velPhi=-dy*.005;
+    lastTouch={x:e.touches[0].clientX,y:e.touches[0].clientY}; lastInteractMs=performance.now();
+},{passive:false});
+canvas.addEventListener('touchend',()=>{lastTouch=null;});
+
+// ── LABEL UPDATER ─────────────────────────────────────────────
+const _wp=new THREE.Vector3(), _wp2=new THREE.Vector3();
+function updateLabels() {
+    const W=window.innerWidth, H=window.innerHeight;
+    const isInside = drillState && drillState.phase==='inside';
+    const drillId  = drillState ? drillState.cl.id : null;
+    const showPeople=orbitRadius<360, showDepts=orbitRadius<700;
+
+    ALL_NODES.forEach(node=>{
+        if(node.type==='person'){node.labelDiv.style.display='none';return;}
+        node.mesh.getWorldPosition(_wp); _wp.project(camera);
+        let hide = _wp.z>=1;
+        if(isInside){
+            hide = hide || (node.parent !== drillId);
+        } else {
+            hide = hide
+                || (node.type==='department'&& !showDepts)
+                || (node.parent && orbitRadius>500);
+        }
+        if(hide){node.labelDiv.style.display='none';return;}
+        const sx=(_wp.x*.5+.5)*W, sy=(-_wp.y*.5+.5)*H;
+        const off=isInside
+            ? ({department:-26}[node.type]||-22)
+            : ({institution:-38,company:-33,department:-22}[node.type]||-20);
+        node.labelDiv.style.display='block';
+        node.labelDiv.style.left=sx+'px'; node.labelDiv.style.top=(sy+off)+'px';
+    });
+
+    EDGES.forEach(edge=>{
+        if(!edge.labelDiv||!edge.line||!edge.line.visible) return;
+        const fn=nodeMap[edge.from], tn=nodeMap[edge.to];
+        if(!fn||!tn){edge.labelDiv.style.display='none';return;}
+        fn.mesh.getWorldPosition(_wp); tn.mesh.getWorldPosition(_wp2);
+        _wp.add(_wp2).multiplyScalar(.5); _wp.project(camera);
+        const show = isInside
+            ? (edge.sameBubble && edge.bubbleId===drillId)
+            : (!edge.sameBubble && orbitRadius<=650);
+        if(_wp.z>=1||!show){edge.labelDiv.style.display='none';return;}
+        const sx=(_wp.x*.5+.5)*W, sy=(-_wp.y*.5+.5)*H;
+        edge.labelDiv.style.display='block';
+        edge.labelDiv.style.left=sx+'px'; edge.labelDiv.style.top=sy+'px';
+    });
+
+    // ── Mini card positions — centered on projected 3D point ──
+    INNERS.forEach(node=>{
+        if(!node.miniCard || node.miniCard.style.display==='none') return;
+        node.mesh.getWorldPosition(_wp); _wp.project(camera);
+        if(_wp.z>=1) return;
+        const sx=(_wp.x*.5+.5)*W, sy=(-_wp.y*.5+.5)*H;
+        node.miniCard.style.left=(sx-44)+'px';  // 88/2
+        node.miniCard.style.top=(sy-27)+'px';   // 54/2
+    });
+}
+
+// ── TOOLTIPS ─────────────────────────────────────────────────
+function showNodeTooltip(node){
+    tooltip.innerHTML=`<div class="tt-title">${node.label}</div>`
+        +`<div class="tt-sub">${node.type.toUpperCase()}</div>`
+        +(node.info?`<hr class="tt-divider"><div class="tt-detail">${node.info}</div>`:'');
+    tooltip.style.display='block';
+}
+function showEdgeTooltip(edge){
+    const fn=nodeMap[edge.from], tn=nodeMap[edge.to];
+    const tl={alumni:'ALUMNI LINK',employment:'EMPLOYMENT',affiliation:'AFFILIATION',
+              social:'SOCIAL CONNECTION',structural:'STRUCTURAL'}[edge.type]||'CONNECTION';
+    tooltip.innerHTML=`<div class="tt-title">${fn.label} → ${tn.label}</div>`
+        +`<div class="tt-sub">${tl}</div><hr class="tt-divider">`
+        +`<span class="tt-count">${edge.count}</span>`
+        +`<span class="tt-type">${edge.label||tl}</span>`
+        +(edge.tooltip?`<hr class="tt-divider"><div class="tt-detail">${edge.tooltip}</div>`:'');
+    tooltip.style.display='block';
+}
+
+// ============================================================
+//  ANIMATION LOOP
+// ============================================================
+let _animPrevT = 0;
+function animate() {
+    requestAnimationFrame(animate);
+    const t = performance.now()*.001;
+    const _dt = _animPrevT > 0 ? Math.min(t - _animPrevT, 0.1) : 0.016;
+    _animPrevT = t;
+
+    // ── Inertia ───────────────────────────────────────────────
+    if(!isDragging&&!lastTouch){
+        orbitTheta+=velTheta; orbitPhi=Math.max(.05,Math.min(Math.PI*.95,orbitPhi+velPhi));
+        velTheta*=.94; velPhi*=.94;
+        if(Math.abs(velTheta)>.00001||Math.abs(velPhi)>.00001) applyCameraOrbit();
+    }
+
+    // ── Camera zoom lerp ─────────────────────────────────────
+    if(zoomActive){
+        orbitTarget.lerp(zoomPos,.05);
+        orbitRadius+=(zoomRadTarget-orbitRadius)*.05;
+        applyCameraOrbit();
+        if(Math.abs(orbitRadius-zoomRadTarget)<1 && orbitTarget.distanceTo(zoomPos)<1){
+            zoomActive=false;
+            if(drillState && drillState.phase==='entering') finishEntry();
+            if(drillState && drillState.phase==='exiting')  finishExit();
+        }
+    }
+
+    // ── Auto-rotate when idle (outer only) ───────────────────
+    if(!isDragging&&!lastTouch&&!zoomActive&&!drillState&&performance.now()-lastInteractMs>3000){
+        orbitTheta+=.0008; applyCameraOrbit();
+    }
+
+    // ── DRILL TRANSITION ANIMATIONS ──────────────────────────
+    // These run continuously during entering/inside/exiting and
+    // drive ALL animated values. Pulse/flicker are skipped while
+    // drillState is active so they never override these lerps.
+    if(drillState){
+        const cl    = drillState.cl;
+        const phase = drillState.phase;
+        const goingIn = (phase !== 'exiting');
+
+        // How far through the approach: 0=far, 1=arrived
+        // Estimated from orbitRadius relative to DRILL_R and outer (use cluster distance as proxy)
+        // We derive it from the _shellScale progress itself
+        const inProgress = cl._shellScale / SHELL_SCL; // 0→1 as we go deeper
+
+        // ── Drilled cluster shell ───────────────────────────
+        cl._shellScale  = lerp(cl._shellScale,  goingIn ? SHELL_SCL : 1,   0.04);
+        cl._coreOpacity = lerp(cl._coreOpacity, goingIn ? 0         : 1,   0.055);
+        cl._dotOpacity  = lerp(cl._dotOpacity,  goingIn ? DOT_OP    : 0,   0.045);
+
+        cl.group.scale.setScalar(cl._shellScale);
+        cl.coreMat.opacity   = Math.max(0, cl._coreOpacity);
+        cl.dotMat.opacity    = Math.max(0, cl._dotOpacity);
+        cl.spriteMat.opacity = Math.max(0, cl._coreOpacity * 0.72); // sprite fades with nucleus
+        cl.wireMat.opacity   = goingIn
+            ? lerp(0.18, 0.09, inProgress)   // dims slightly inside
+            : lerp(cl.wireMat.opacity, 0.18, 0.04);
+
+        // Make nucleus non-clickable when fully faded
+        cl.mesh.visible = cl._coreOpacity > 0.02;
+
+        // ── Other clusters: fade out / back in ──────────────
+        CLUSTERS.forEach(other => {
+            if(other.id === cl.id) return;
+            const tgt = goingIn ? 0 : 1;
+            other._outerFade = lerp(other._outerFade, tgt, 0.05);
+            const f = Math.max(0, other._outerFade);
+            other.wireMat.opacity   = 0.18  * f;
+            other.fillMat.opacity   = 0.04  * f;
+            other.glowMat.opacity   = 0.025 * f;
+            other.haloMat.opacity   = 0.07  * f;
+            other.spriteMat.opacity = 0.72  * f;
+            other.group.visible     = f > 0.01;
+        });
+
+        // ── Cross-bubble edges: fade out / back in ───────────
+        EDGES.forEach(edge => {
+            if(!edge.mat||!edge.line) return;
+            const isSameBubble = edge.sameBubble && edge.bubbleId===cl.id;
+            // Employment edges going OUT from this bubble's people: hide when inside
+            const isOutgoing = edge.sameBubble===false && (
+                (nodeMap[edge.from]&&nodeMap[edge.from].parent===cl.id)||
+                (nodeMap[edge.to]  &&nodeMap[edge.to].parent===cl.id)
+            );
+            const show = isSameBubble || (!goingIn && !isOutgoing);
+            const tgt  = goingIn ? (isSameBubble?1:0) : 1;
+            edge.mat.opacity  = lerp(edge.mat.opacity, edge.baseOp*tgt, 0.05);
+            edge.line.visible = edge.mat.opacity > 0.005;
+        });
+
+        // ── Inner nodes: lerp toward drillPos or back ────────
+        INNERS.filter(n=>n.parent===cl.id).forEach(n=>{
+            const target = goingIn ? n.drillPos : n.pos;
+            n.group.position.lerp(new THREE.Vector3(...target), 0.06);
+        });
+
+        // ── Update edge geometry for moving inner nodes ──────
+        updateEdgeGeometry(cl.id);
+
+    } else {
+        // ── OUTER VIEW: normal pulse + flicker ───────────────
+
+        // Cluster pulse
+        CLUSTERS.forEach((cl,i)=>{
+            cl.group.scale.setScalar(1+0.035*Math.sin(t*1.3+i));
+            cl.haloMat.opacity   = 0.04+0.04*Math.sin(t*1.9+i*.7);
+            cl.wireMat.opacity   = 0.12+0.06*Math.sin(t*1.1+i*.5);
+            cl.fillMat.opacity   = 0.03+0.02*Math.sin(t*1.5+i*.8);
+            cl.glowMat.opacity   = 0.02+0.01*Math.sin(t*2.0+i*.6);
+            cl.spriteMat.opacity = 0.55+0.15*Math.sin(t*.8+i*.4);
+        });
+
+        // Edge flicker
+        EDGES.forEach(edge=>{
+            if(!edge.mat||!edge.line||!edge.line.visible) return;
+            edge.mat.opacity = edge.baseOp*(0.8+0.2*Math.sin(t*edge.speed+edge.phase)
+                *Math.abs(Math.sin(t*edge.speed*2.3+edge.phase*1.7)));
+        });
+    }
+
+    // Inner node halo breathe (always)
+    INNERS.forEach((node,i)=>{
+        if(node.haloMat) node.haloMat.opacity=0.05+0.04*Math.sin(t*2.1+(CLUSTERS.length+i)*.7);
+    });
+
+    // ── Hover raycast ─────────────────────────────────────────
+    raycaster.setFromCamera(mouseNDC,camera);
+    const visibleMeshes=nodeMeshes.filter(m=>m.visible&&(!m.parent||m.parent.visible!==false));
+    const nh=raycaster.intersectObjects(visibleMeshes);
+    const visibleLines=edgeLines.filter(e=>e.line.visible);
+    const eh=raycaster.intersectObjects(visibleLines.map(e=>e.line));
+    const isInsideCluster = drillState && drillState.phase==='inside';
+
+    if(nh.length&&!isDragging){
+        showNodeTooltip(nh[0].object.userData.node);
+    } else if(eh.length&&!isDragging){
+        const h=edgeLines.find(e=>e.line===eh[0].object);
+        h?showEdgeTooltip(h.edge):tooltip.style.display='none';
+    } else {
+        tooltip.style.display='none';
+    }
+
+    // ── Pathfinder traveler dots ──────────────────────────────
+    if(_pfTravelers.length){
+        _pfTravelers.forEach(tr=>{
+            tr.t=(tr.t+tr.speed*_dt)%1;
+            const fp=tr.fromNode.group?tr.fromNode.group.position:new THREE.Vector3(...tr.fromNode.pos);
+            const tp=tr.toNode.group?tr.toNode.group.position:new THREE.Vector3(...tr.toNode.pos);
+            tr.dot.position.lerpVectors(fp,tp,tr.t);
+        });
+    }
+
+    updateLabels();
+    renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+    camera.aspect=window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+// ============================================================
+//  DATA MANAGEMENT SYSTEM
+// ============================================================
+
+// ── State ────────────────────────────────────────────────────
+let epEditNodeId = null;
+let epStars = 3;
+let _fabOpen = false;
+let _bubbleColorChoice = 'blue';
+
+const _fabBtn    = document.getElementById('fab-btn');
+const _fabMenu   = document.getElementById('fab-menu');
+const _epOverlay = document.getElementById('ep-overlay');
+const _bubblePanel     = document.getElementById('bubble-panel');
+const _personPanel     = document.getElementById('person-panel');
+const _bubblePanelBody = document.getElementById('bubble-panel-body');
+const _personPanelBody = document.getElementById('person-panel-body');
+
+// ── FAB ──────────────────────────────────────────────────────
+function _toggleFab(e){ if(e)e.stopPropagation(); _fabOpen=!_fabOpen; _fabBtn.classList.toggle('open',_fabOpen); _fabMenu.classList.toggle('fab-visible',_fabOpen); }
+function _closeFab(){ _fabOpen=false; _fabBtn.classList.remove('open'); _fabMenu.classList.remove('fab-visible'); }
+_fabBtn.addEventListener('click', _toggleFab);
+document.getElementById('fab-add-bubble').addEventListener('click', e=>{ e.stopPropagation(); _closeFab(); openBubblePanel(null); });
+document.getElementById('fab-add-person').addEventListener('click',  e=>{ e.stopPropagation(); _closeFab(); openPersonPanel(null);  });
+document.getElementById('fab-raw-data').addEventListener('click',    e=>{ e.stopPropagation(); _closeFab(); _openRawPanel('nodes'); });
+document.addEventListener('click', ()=>{ if(_fabOpen) _closeFab(); });
+
+// ── RAW DATA panel ────────────────────────────────────────────
+const _rawPanel = document.getElementById('raw-panel');
+let _rdTab = 'nodes';
+function _openRawPanel(tab){
+    _rdTab = tab||'nodes';
+    _rawPanel.style.display='flex';
+    _renderRdTable();
+}
+document.getElementById('rd-close').addEventListener('click',()=>{ _rawPanel.style.display='none'; });
+document.getElementById('rd-tab-nodes').addEventListener('click',()=>{ _rdTab='nodes'; _renderRdTable(); });
+document.getElementById('rd-tab-edges').addEventListener('click',()=>{ _rdTab='edges'; _renderRdTable(); });
+document.getElementById('rd-import-file').addEventListener('change', async e=>{
+    const file=e.target.files[0]; if(!file) return;
+    const fd=new FormData(); fd.append('file',file);
+    try {
+        const res=await fetch('/api/import',{method:'POST',body:fd});
+        const {nodes,edges}=await res.json();
+        buildScene(nodes,edges);
+        _renderRdTable();
+    } catch(err){ alert('Import failed: '+err.message); }
+    e.target.value='';
+});
+function _renderRdTable(){
+    const wrap=document.getElementById('rd-table-wrap');
+    document.getElementById('rd-tab-nodes').style.background=_rdTab==='nodes'?'rgba(0,200,255,.15)':'transparent';
+    document.getElementById('rd-tab-nodes').style.color=_rdTab==='nodes'?'rgba(0,200,255,.9)':'rgba(0,200,255,.4)';
+    document.getElementById('rd-tab-edges').style.background=_rdTab==='edges'?'rgba(0,200,255,.15)':'transparent';
+    document.getElementById('rd-tab-edges').style.color=_rdTab==='edges'?'rgba(0,200,255,.9)':'rgba(0,200,255,.4)';
+    if(_rdTab==='nodes'){
+        const rows=[...CLUSTERS,...INNERS];
+        if(!rows.length){ wrap.innerHTML='<div style="padding:20px;opacity:.4;font-size:9px">No nodes</div>'; return; }
+        const cols=['id','label','type','parentBubble','employer','role','team'];
+        wrap.innerHTML='<table style="border-collapse:collapse;font-size:9px;width:100%">'
+            +'<tr>'+cols.map(c=>`<th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(0,200,255,.2);letter-spacing:1px;opacity:.6">${c.toUpperCase()}</th>`).join('')+'</tr>'
+            +rows.map(n=>{
+                const r=n.raw||{};
+                return '<tr>'+cols.map(c=>{
+                    let v=c==='parentBubble'?n.parent||'':c==='employer'?r.employer||'':c==='role'?r.role||'':n[c]||'';
+                    return `<td style="padding:3px 8px;border-bottom:1px solid rgba(0,200,255,.07);opacity:.8">${v}</td>`;
+                }).join('')+'</tr>';
+            }).join('')
+            +'</table>';
+    } else {
+        if(!EDGES.length){ wrap.innerHTML='<div style="padding:20px;opacity:.4;font-size:9px">No edges</div>'; return; }
+        const cols=['id','from','to','label','type','count'];
+        wrap.innerHTML='<table style="border-collapse:collapse;font-size:9px;width:100%">'
+            +'<tr>'+cols.map(c=>`<th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(0,200,255,.2);letter-spacing:1px;opacity:.6">${c.toUpperCase()}</th>`).join('')+'</tr>'
+            +EDGES.map(e=>'<tr>'+cols.map(c=>`<td style="padding:3px 8px;border-bottom:1px solid rgba(0,200,255,.07);opacity:.8">${e[c]||''}</td>`).join('')+'</tr>').join('')
+            +'</table>';
+    }
+}
+
+// ── Panel helpers ─────────────────────────────────────────────
+function _showPanel(panel){
+    hideFullCard();
+    _epOverlay.classList.add('ep-active');
+    panel.style.display='flex';
+    requestAnimationFrame(()=>panel.classList.add('ep-visible'));
+}
+function _hidePanel(panel){
+    panel.classList.remove('ep-visible');
+    _epOverlay.classList.remove('ep-active');
+    setTimeout(()=>{ panel.style.display='none'; }, 220);
+}
+_epOverlay.addEventListener('click',()=>{ _hidePanel(_bubblePanel); _hidePanel(_personPanel); });
+document.getElementById('bubble-cancel').addEventListener('click',()=>_hidePanel(_bubblePanel));
+document.getElementById('person-cancel').addEventListener('click',()=>_hidePanel(_personPanel));
+
+// ── Helpers ───────────────────────────────────────────────────
+function _newId(pfx){ return pfx+'_'+Date.now()+'_'+Math.floor(Math.random()*9999); }
+
+function _autoPlaceCluster(){
+    const n=CLUSTERS.length;
+    const a=(n*(Math.PI*2/7))%(Math.PI*2);
+    const r=260+Math.floor(n/7)*90;
+    return [Math.round(r*Math.cos(a)), Math.round((Math.random()-.5)*80), Math.round(r*Math.sin(a))];
+}
+
+function _edgesBetween(a,b){ return EDGES.filter(e=>(e.from===a&&e.to===b)||(e.from===b&&e.to===a)); }
+
+function _updateHUD(){ document.getElementById('ent-count').textContent=ALL_NODES.length; document.getElementById('lnk-count').textContent=EDGES.length; }
+
+// ── Bubble form ───────────────────────────────────────────────
+function _renderBubbleForm(editId){
+    const cl=editId ? CLUSTERS.find(c=>c.id===editId) : null;
+    const radVal=cl?cl.r:10;
+    const colVal=cl?(cl.color===0x00FF9A?'green':'blue'):'blue';
+    _bubbleColorChoice=colVal;
+    const connRows=CLUSTERS.filter(c=>c.id!==editId).map(c=>{
+        const ex=_edgesBetween(editId||'__',c.id); const chk=ex.length>0; const lv=ex[0]?.label||'';
+        return `<div class="ep-conn-row"><input type="checkbox" class="bc-chk" data-t="${c.id}" ${chk?'checked':''}><span class="ep-conn-name">${c.label}</span><input class="ep-conn-rel" data-t="${c.id}" placeholder="LABEL" value="${lv}"></div>`;
+    }).join('');
+    return `
+    <div class="ep-field"><label class="ep-label">NAME</label><input class="ep-input" id="bf-name" value="${cl?cl.label:''}" placeholder="e.g. MIT"></div>
+    <div class="ep-row2">
+      <div class="ep-field"><label class="ep-label">TYPE</label><select class="ep-select" id="bf-type"><option value="institution" ${!cl||cl.type==='institution'?'selected':''}>Institution</option><option value="company" ${cl&&cl.type==='company'?'selected':''}>Company</option></select></div>
+      <div class="ep-field"><label class="ep-label">TICKER / CODE</label><input class="ep-input" id="bf-abbrev" maxlength="6" value="${cl?cl.abbrev||'':''}" placeholder="e.g. MIT"></div>
+    </div>
+    <div class="ep-field"><label class="ep-label">DOMAIN (for logo)</label><input class="ep-input" id="bf-domain" value="${cl?cl.domain||'':''}" placeholder="e.g. psu.edu"></div>
+    <div class="ep-field"><label class="ep-label" id="bf-size-lbl">SIZE (radius ${radVal})</label><input type="range" class="ep-slider" id="bf-radius" min="5" max="55" value="${radVal}"></div>
+    <div class="ep-field"><label class="ep-label">COLOR THEME</label>
+      <div class="ep-color-row">
+        <button type="button" class="ep-color-btn ${colVal==='blue'?'ep-active':''}" id="bf-col-blue" onclick="_selBubbleColor('blue')">■ BLUE / INST</button>
+        <button type="button" class="ep-color-btn green ${colVal==='green'?'ep-active':''}" id="bf-col-green" onclick="_selBubbleColor('green')">■ GREEN / CO</button>
+      </div>
+    </div>
+    <div class="ep-section">CONNECTIONS TO OTHER BUBBLES</div>
+    <div class="ep-conn-list" id="bf-conn-list">${connRows||'<span style="font-size:8px;color:rgba(0,200,255,.3);padding:4px 2px;display:block">No other bubbles yet</span>'}</div>`;
+}
+
+function _selBubbleColor(c){
+    _bubbleColorChoice=c;
+    document.getElementById('bf-col-blue')?.classList.toggle('ep-active',c==='blue');
+    document.getElementById('bf-col-green')?.classList.toggle('ep-active',c==='green');
+}
+
+// ── Person form ───────────────────────────────────────────────
+function _renderPersonForm(editId){
+    const node=editId?nodeMap[editId]:null;
+    const raw=node?.raw||{};
+    const isPerson=!node||node.type==='person';
+    epStars=raw.stars||3;
+    const parentVal=node?.parent||(CLUSTERS[0]?.id||'');
+    const clOpts=CLUSTERS.map(c=>`<option value="${c.id}" ${parentVal===c.id?'selected':''}>${c.label}</option>`).join('');
+    const allConn=[...CLUSTERS,...INNERS].filter(n=>n.id!==editId).map(n=>{
+        const ex=editId?_edgesBetween(editId,n.id):[];
+        const chk=ex.length>0; const rv=ex[0]?.label||'';
+        const tag=n.type==='person'?'P':n.type==='department'?'D':n.type==='company'?'C':'I';
+        return `<div class="ep-conn-row"><input type="checkbox" class="pc-chk" data-t="${n.id}" ${chk?'checked':''}><span class="ep-conn-name">[${tag}] ${n.label}</span><input class="ep-conn-rel" data-t="${n.id}" placeholder="REL" value="${rv}"></div>`;
+    }).join('');
+    return `
+    <div class="ep-row2">
+      <div class="ep-field"><label class="ep-label">TYPE</label><select class="ep-select" id="pf-type" onchange="_rerenderPFType()"><option value="person" ${isPerson?'selected':''}>Person</option><option value="department" ${node&&node.type==='department'?'selected':''}>Department</option></select></div>
+      <div class="ep-field"><label class="ep-label">PARENT BUBBLE</label><select class="ep-select" id="pf-parent">${clOpts}</select></div>
+    </div>
+    <div class="ep-field"><label class="ep-label">NAME</label><input class="ep-input" id="pf-name" value="${node?node.label.replace(/ /g,' '):''}" placeholder="Full name" oninput="_autoInitials()"></div>
+    <div id="pf-type-fields">${_personTypeFields(isPerson?'person':'department', raw, parentVal)}</div>
+    <div class="ep-section">CONNECTIONS TO</div>
+    <div class="ep-conn-list">${allConn||'<span style="font-size:8px;color:rgba(0,200,255,.3);padding:4px 2px;display:block">No other nodes</span>'}</div>`;
+}
+
+function _personTypeFields(type, raw, parentId){
+    if(type==='department') return `<div class="ep-field"><label class="ep-label">SHORT NAME</label><input class="ep-input" id="pf-shortname" placeholder="e.g. CS DEPT" value="${raw.name||''}"></div>`;
+    const sv=raw.stars||epStars||3;
+    const stars=[1,2,3,4,5].map(i=>`<span class="ep-star${i<=sv?' on':''}" onclick="_setEpStars(${i})">●</span>`).join('');
+    const empOpts='<option value="">— None —</option>'+CLUSTERS.map(c=>`<option value="${c.id}" ${raw.employer===c.id?'selected':''}>${c.label}</option>`).join('');
+    const deptOpts='<option value="">— None —</option>'+INNERS.filter(n=>n.type==='department'&&n.parent===parentId).map(d=>`<option value="${d.id}" ${raw.dept===d.id?'selected':''}>${d.label}</option>`).join('');
+    return `
+    <div class="ep-row2">
+      <div class="ep-field"><label class="ep-label">INITIALS</label><input class="ep-input" id="pf-initials" maxlength="2" value="${raw.initials||''}" placeholder="AB"></div>
+      <div class="ep-field"><label class="ep-label">CONNECTIONS</label><input class="ep-input" id="pf-connections" type="number" min="0" value="${raw.connections||0}"></div>
+    </div>
+    <div class="ep-field"><label class="ep-label">ROLE</label><input class="ep-input" id="pf-role" value="${raw.role||''}" placeholder="Software Engineer"></div>
+    <div class="ep-row2">
+      <div class="ep-field"><label class="ep-label">TEAM</label><input class="ep-input" id="pf-team" value="${raw.team||''}" placeholder="Search"></div>
+      <div class="ep-field"><label class="ep-label">TENURE</label><input class="ep-input" id="pf-tenure" value="${raw.tenure||''}" placeholder="2y 3m"></div>
+    </div>
+    <div class="ep-field"><label class="ep-label">DEGREE</label><input class="ep-input" id="pf-degree" value="${raw.degree||''}" placeholder="B.S. Computer Science"></div>
+    <div class="ep-row2">
+      <div class="ep-field"><label class="ep-label">EMPLOYER</label><select class="ep-select" id="pf-employer">${empOpts}</select></div>
+      <div class="ep-field"><label class="ep-label">DEPT</label><select class="ep-select" id="pf-dept">${deptOpts}</select></div>
+    </div>
+    <div class="ep-field"><label class="ep-label">STARS</label><div class="ep-stars-row" id="pf-stars">${stars}</div></div>`;
+}
+
+function _rerenderPFType(){
+    const t=document.getElementById('pf-type')?.value||'person';
+    const parentId=document.getElementById('pf-parent')?.value||CLUSTERS[0]?.id||'';
+    const node=epEditNodeId?nodeMap[epEditNodeId]:null;
+    document.getElementById('pf-type-fields').innerHTML=_personTypeFields(t, node?.raw||{}, parentId);
+}
+function _autoInitials(){
+    const n=document.getElementById('pf-name'), ii=document.getElementById('pf-initials');
+    if(!n||!ii||ii.value) return;
+    const w=n.value.trim().split(/\s+/);
+    ii.value=(w.length>=2?(w[0][0]||'')+(w[1][0]||''):n.value.slice(0,2)).toUpperCase();
+}
+function _setEpStars(n){
+    epStars=n;
+    document.querySelectorAll('#pf-stars .ep-star').forEach((s,i)=>s.classList.toggle('on',i<n));
+}
+
+// ── Open panels ───────────────────────────────────────────────
+function openBubblePanel(nodeId){
+    epEditNodeId=nodeId;
+    document.getElementById('bubble-panel-title').textContent=nodeId?`EDIT: ${nodeMap[nodeId].label}`:'ADD BUBBLE';
+    document.getElementById('bubble-delete').style.display=nodeId?'block':'none';
+    _bubblePanelBody.innerHTML=_renderBubbleForm(nodeId);
+    const sl=document.getElementById('bf-radius'), lbl=document.getElementById('bf-size-lbl');
+    if(sl&&lbl) sl.addEventListener('input',()=>{ lbl.textContent=`SIZE (radius ${sl.value})`; });
+    _showPanel(_bubblePanel);
+}
+function openPersonPanel(nodeId){
+    epEditNodeId=nodeId;
+    epStars=nodeId?(nodeMap[nodeId]?.raw?.stars||3):3;
+    document.getElementById('person-panel-title').textContent=nodeId?`EDIT: ${nodeMap[nodeId].label}`:'ADD PERSON / DEPT';
+    document.getElementById('person-delete').style.display=nodeId?'block':'none';
+    _personPanelBody.innerHTML=_renderPersonForm(nodeId);
+    _showPanel(_personPanel);
+}
+
+// ── Save bubble ───────────────────────────────────────────────
+document.getElementById('bubble-save').addEventListener('click', _saveBubble);
+function _saveBubble(){
+    const name=(document.getElementById('bf-name')?.value||'').trim();
+    if(!name){ alert('NAME is required'); return; }
+    const type   =document.getElementById('bf-type')?.value||'institution';
+    const abbrev =(document.getElementById('bf-abbrev')?.value||name.slice(0,4)).trim().toUpperCase()||name.slice(0,4).toUpperCase();
+    const radius =parseInt(document.getElementById('bf-radius')?.value)||10;
+    const domain =(document.getElementById('bf-domain')?.value||'').trim().toLowerCase();
+    const colorHex=_bubbleColorChoice==='green'?0x00FF9A:0x00C8FF;
+    const checks =_bubblePanelBody.querySelectorAll('.bc-chk');
+
+    if(epEditNodeId){
+        const cl=CLUSTERS.find(c=>c.id===epEditNodeId); if(!cl) return;
+        cl.label=name.toUpperCase(); cl.r=radius; cl.color=colorHex; cl.abbrev=abbrev; cl.domain=domain;
+        cl.coreMat.color.setHex(colorHex); cl.wireMat.color.setHex(colorHex);
+        cl.fillMat.color.setHex(colorHex); cl.glowMat.color.setHex(colorHex);
+        cl.haloMat.color.setHex(colorHex); cl.dotMat.color.setHex(colorHex);
+        cl.spriteMat.map=makeClusterTexture(cl.id,abbrev,colorHex,cl.symbol); cl.spriteMat.needsUpdate=true;
+        if(domain){ _loadFavicon(domain, tex=>{ cl.coreMat.map=tex; cl.coreMat.needsUpdate=true; }); }
+        if(cl.labelDiv) cl.labelDiv.textContent=cl.label;
+        _applyBubbleConns(epEditNodeId,checks);
+    } else {
+        const id=_newId('bubble'); const pos=_autoPlaceCluster();
+        const cl={id,label:name.toUpperCase(),type,r:radius,coreR:type==='institution'?10:7,pos,abbrev,symbol:'text',color:colorHex,domain,info:name,_shellScale:1,_coreOpacity:1,_dotOpacity:0,_outerFade:1};
+        CLUSTERS.push(cl); ALL_NODES.push(cl); nodeMap[id]=cl;
+        _addClusterScene(cl);
+        const ld=document.createElement('div'); ld.className='node-label'; ld.setAttribute('data-type',type); ld.textContent=cl.label;
+        labelsEl.appendChild(ld); cl.labelDiv=ld;
+        _applyBubbleConns(id,checks);
+        _updateHUD();
+    }
+    persistData();
+    _hidePanel(_bubblePanel);
+}
+function _applyBubbleConns(clId,checks){
+    checks.forEach(chk=>{
+        const tid=chk.dataset.t;
+        const li=_bubblePanelBody.querySelector(`.ep-conn-rel[data-t="${tid}"]`);
+        const lbl=(li?li.value.trim():'')||'LINK';
+        const ex=_edgesBetween(clId,tid);
+        if(chk.checked&&!ex.length){
+            const e={from:clId,to:tid,type:'custom',label:lbl,count:1,tooltip:lbl};
+            const fn=nodeMap[clId],tn=nodeMap[tid];
+            e.sameBubble=(bubbleRoot(fn)===bubbleRoot(tn)); e.bubbleId=bubbleRoot(fn);
+            EDGES.push(e); _createEdgeLine(e);
+        } else if(!chk.checked&&ex.length){ ex.forEach(e=>_removeEdgeLine(e)); }
+        else if(chk.checked&&ex.length){ ex[0].label=lbl; if(ex[0].labelDiv) ex[0].labelDiv.textContent=lbl; }
+    });
+    _updateHUD();
+}
+
+// ── Save person/dept ──────────────────────────────────────────
+document.getElementById('person-save').addEventListener('click', _savePerson);
+function _savePerson(){
+    const type    =document.getElementById('pf-type')?.value||'person';
+    const parentId=document.getElementById('pf-parent')?.value||'';
+    const parentCl=CLUSTERS.find(c=>c.id===parentId);
+    if(!parentCl){ alert('Select a parent bubble'); return; }
+    const name=(type==='department'
+        ?(document.getElementById('pf-shortname')?.value||document.getElementById('pf-name')?.value||'')
+        :(document.getElementById('pf-name')?.value||'')).trim();
+    if(!name){ alert('NAME is required'); return; }
+    const checks=_personPanelBody.querySelectorAll('.pc-chk');
+
+    if(epEditNodeId){
+        const node=nodeMap[epEditNodeId]; if(!node) return;
+        node.label=name.toUpperCase();
+        if(node.labelDiv) node.labelDiv.textContent=node.label;
+        if(type==='person'&&node.raw){
+            const r=node.raw;
+            r.name=name;
+            r.initials=(document.getElementById('pf-initials')?.value||name.slice(0,2)).toUpperCase();
+            r.role =document.getElementById('pf-role')?.value||'';
+            r.team =document.getElementById('pf-team')?.value||'';
+            r.tenure=document.getElementById('pf-tenure')?.value||'';
+            r.degree=document.getElementById('pf-degree')?.value||'';
+            r.employer=document.getElementById('pf-employer')?.value||'';
+            r.connections=parseInt(document.getElementById('pf-connections')?.value)||0;
+            r.stars=epStars;
+            _updateMiniCard(node);
+        }
+        _applyPersonConns(epEditNodeId,checks);
+    } else {
+        const id=_newId(type==='department'?'dept':'person');
+        const siblings=INNERS.filter(n=>n.parent===parentId&&n.type===type);
+        const posIdx=siblings.length, posTotal=siblings.length+1;
+        const pos     =fibPos(parentCl.pos, type==='department'?parentCl.r*0.44:parentCl.r*0.65, posIdx, posTotal);
+        const drillPos=fibPos(parentCl.pos, type==='department'?68:108, posIdx, posTotal);
+        let raw=null;
+        const node={id,label:name.toUpperCase(),type,parent:parentId,pos,drillPos,r:type==='department'?4.5:2.8,domain:parentCl.domain||'',info:name};
+        if(type==='person'){
+            raw={id,name,bubble:parentId,
+                initials:(document.getElementById('pf-initials')?.value||name.slice(0,2)).toUpperCase(),
+                role:document.getElementById('pf-role')?.value||'',
+                team:document.getElementById('pf-team')?.value||'',
+                tenure:document.getElementById('pf-tenure')?.value||'',
+                degree:document.getElementById('pf-degree')?.value||'',
+                employer:document.getElementById('pf-employer')?.value||'',
+                dept:document.getElementById('pf-dept')?.value||'',
+                connections:parseInt(document.getElementById('pf-connections')?.value)||0,
+                stars:epStars};
+            node.raw=raw;
+        }
+        INNERS.push(node); ALL_NODES.push(node); nodeMap[id]=node;
+        _addInnerScene(node);
+        const ld=document.createElement('div'); ld.className='node-label'; ld.setAttribute('data-type',type); ld.textContent=node.label;
+        labelsEl.appendChild(ld); node.labelDiv=ld;
+        if(type==='person'&&raw){ _createMiniCard(node); }
+        if(type==='department'){
+            const de={from:parentId,to:id,type:'structural',label:'DEPT',count:1,tooltip:name,sameBubble:true,bubbleId:parentId};
+            EDGES.push(de); _createEdgeLine(de);
+        } else if(raw){
+            if(raw.dept&&nodeMap[raw.dept]){ const ae={from:id,to:raw.dept,type:'affiliation',label:'ALUMNI',count:1,tooltip:name,sameBubble:true,bubbleId:parentId}; EDGES.push(ae); _createEdgeLine(ae); }
+            if(raw.employer&&nodeMap[raw.employer]){ const ee={from:id,to:raw.employer,type:'employment',label:'EMPLOYEE',count:1,tooltip:name,sameBubble:(parentId===raw.employer),bubbleId:parentId}; EDGES.push(ee); _createEdgeLine(ee); }
+        }
+        _applyPersonConns(id,checks);
+        _updateHUD();
+    }
+    persistData();
+    _hidePanel(_personPanel);
+}
+function _applyPersonConns(nid,checks){
+    checks.forEach(chk=>{
+        const tid=chk.dataset.t;
+        const li=_personPanelBody.querySelector(`.ep-conn-rel[data-t="${tid}"]`);
+        const lbl=(li?li.value.trim():'')||'LINK';
+        const ex=_edgesBetween(nid,tid);
+        if(chk.checked&&!ex.length){
+            const fn=nodeMap[nid],tn=nodeMap[tid]; if(!fn||!tn) return;
+            const e={from:nid,to:tid,type:'social',label:lbl,count:1,tooltip:lbl,sameBubble:(bubbleRoot(fn)===bubbleRoot(tn)),bubbleId:bubbleRoot(fn)};
+            EDGES.push(e); _createEdgeLine(e);
+        } else if(!chk.checked&&ex.length){ ex.forEach(e=>_removeEdgeLine(e)); }
+    });
+    _updateHUD();
+}
+
+// ── Delete ────────────────────────────────────────────────────
+document.getElementById('bubble-delete').addEventListener('click',()=>{ if(epEditNodeId&&confirm(`Delete ${nodeMap[epEditNodeId]?.label}?`)){ _deleteNode(epEditNodeId); _hidePanel(_bubblePanel); } });
+document.getElementById('person-delete').addEventListener('click',()=>{ if(epEditNodeId&&confirm(`Delete ${nodeMap[epEditNodeId]?.label}?`)){ _deleteNode(epEditNodeId); _hidePanel(_personPanel); } });
+
+function _deleteNode(nid){
+    const node=nodeMap[nid]; if(!node) return;
+    EDGES.filter(e=>e.from===nid||e.to===nid).forEach(e=>_removeEdgeLine(e));
+    if(node.group) pivot.remove(node.group);
+    const mi=nodeMeshes.indexOf(node.mesh); if(mi!==-1) nodeMeshes.splice(mi,1);
+    if(node.labelDiv&&node.labelDiv.parentNode) node.labelDiv.parentNode.removeChild(node.labelDiv);
+    if(node.miniCard&&node.miniCard.parentNode) node.miniCard.parentNode.removeChild(node.miniCard);
+    const ci=CLUSTERS.indexOf(node); if(ci!==-1) CLUSTERS.splice(ci,1);
+    const ii=INNERS.indexOf(node); if(ii!==-1) INNERS.splice(ii,1);
+    const ai=ALL_NODES.indexOf(node); if(ai!==-1) ALL_NODES.splice(ai,1);
+    delete nodeMap[nid];
+    _updateHUD();
+    persistData();
+}
+
+// ── Three.js scene helpers ────────────────────────────────────
+function _addClusterScene(cl){
+    const grp=new THREE.Group(); grp.position.set(...cl.pos); pivot.add(grp); cl.group=grp;
+    const fM=new THREE.MeshBasicMaterial({color:cl.color,transparent:true,opacity:0.04,side:THREE.FrontSide,blending:THREE.AdditiveBlending,depthWrite:false});
+    grp.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(cl.r,64,32),fM),{raycast:()=>{}})); cl.fillMat=fM;
+    const iG=new THREE.IcosahedronGeometry(cl.r,2);
+    const wM=new THREE.LineBasicMaterial({color:cl.color,transparent:true,opacity:0.18,blending:THREE.AdditiveBlending,depthWrite:false});
+    const w=new THREE.LineSegments(new THREE.WireframeGeometry(iG),wM); w.raycast=()=>{}; grp.add(w); cl.wireMat=wM;
+    const dG=new THREE.BufferGeometry(); dG.setAttribute('position',new THREE.BufferAttribute(extractUniqueVerts(iG),3));
+    const dM=new THREE.PointsMaterial({color:cl.color,size:2.2,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:false});
+    const dp=new THREE.Points(dG,dM); dp.raycast=()=>{}; grp.add(dp); cl.dotMat=dM;
+    const gM=new THREE.MeshBasicMaterial({color:cl.color,transparent:true,opacity:0.025,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
+    grp.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(cl.r*1.06,32,16),gM),{raycast:()=>{}})); cl.glowMat=gM;
+    const cM=new THREE.MeshBasicMaterial({color:cl.color,transparent:true,opacity:1});
+    const cm=new THREE.Mesh(new THREE.SphereGeometry(cl.coreR,48,24),cM); cm.userData.node=cl; grp.add(cm);
+    nodeMeshes.push(cm); cl.mesh=cm; cl.coreMat=cM;
+    if(cl.domain){ _loadFavicon(cl.domain, tex=>{ cM.map=tex; cM.needsUpdate=true; }); }
+    const hM=new THREE.MeshBasicMaterial({color:cl.color,transparent:true,opacity:0.07,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
+    grp.add(new THREE.Mesh(new THREE.SphereGeometry(cl.coreR*2.5,16,8),hM)); cl.haloMat=hM;
+    cl.index=CLUSTERS.length-1;
+    const sM=new THREE.SpriteMaterial({map:makeClusterTexture(cl.id,cl.abbrev,cl.color,cl.symbol),transparent:true,opacity:0.72,blending:THREE.AdditiveBlending,depthWrite:false});
+    const sp=new THREE.Sprite(sM); sp.scale.set(cl.r*1.1,cl.r*1.1,1); grp.add(sp); cl.spriteMat=sM;
+}
+
+function _addInnerScene(node){
+    const hex=node.type==='department'?0x0099CC:0x00C8FF;
+    const grp=new THREE.Group(); grp.position.set(...node.pos); pivot.add(grp); node.group=grp;
+    if(node.type==='person'){
+        const m=new THREE.Mesh(new THREE.SphereGeometry(0.1,4,2),new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:0}));
+        m.visible=false; m.raycast=()=>{}; m.userData.node=node; grp.add(m); node.mesh=m; node.haloMat=null;
+    } else {
+        const dM=new THREE.MeshBasicMaterial({color:hex});
+        const m=new THREE.Mesh(new THREE.SphereGeometry(node.r,48,24),dM);
+        m.userData.node=node; grp.add(m); nodeMeshes.push(m); node.mesh=m;
+        if(node.domain){ _loadFavicon(node.domain, tex=>{ dM.map=tex; dM.transparent=true; dM.needsUpdate=true; }); }
+        const hM=new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:0.07,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
+        grp.add(new THREE.Mesh(new THREE.SphereGeometry(node.r*2.6,16,8),hM)); node.haloMat=hM;
+    }
+    node.index=CLUSTERS.length+INNERS.length-1;
+}
+
+function _createEdgeLine(edge){
+    const fn=nodeMap[edge.from],tn=nodeMap[edge.to]; if(!fn||!tn) return;
+    const bright=edge.type!=='structural';
+    const col=bright?(tn.color||(tn.type==='company'?0x00FF9A:0x00C8FF)):0x004488;
+    edge.baseOp=bright?0.55:0.22;
+    edge.mat=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:edge.baseOp,blending:THREE.AdditiveBlending,depthWrite:false});
+    const fp=fn.group?fn.group.position.clone():new THREE.Vector3(...fn.pos);
+    const tp=tn.group?tn.group.position.clone():new THREE.Vector3(...tn.pos);
+    edge.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([fp,tp]),edge.mat);
+    edge.phase=Math.random()*Math.PI*2; edge.speed=0.6+Math.random()*.9;
+    pivot.add(edge.line); edgeLines.push({line:edge.line,edge});
+    if(edge.label){ const d=document.createElement('div'); d.className='edge-label'; d.textContent=edge.label; edgeLabsEl.appendChild(d); edge.labelDiv=d; }
+}
+
+function _removeEdgeLine(edge){
+    if(edge.line) pivot.remove(edge.line);
+    if(edge.labelDiv&&edge.labelDiv.parentNode) edge.labelDiv.parentNode.removeChild(edge.labelDiv);
+    const eli=edgeLines.findIndex(e=>e.edge===edge); if(eli!==-1) edgeLines.splice(eli,1);
+    const ei=EDGES.indexOf(edge); if(ei!==-1) EDGES.splice(ei,1);
+}
+
+// ── Mini card helpers ─────────────────────────────────────────
+function _createMiniCard(node){
+    if(!node.raw) return;
+    const allPersons=INNERS.filter(n=>n.type==='person');
+    const idx=allPersons.indexOf(node);
+    node._floatDelay=floatDelays[Math.max(0,idx)%floatDelays.length];
+    const card=document.createElement('div'); card.className='mini-card';
+    _updateMiniCard(node,card); labelsEl.appendChild(card); node.miniCard=card;
+    card.addEventListener('mouseenter',()=>{ const r=card.getBoundingClientRect(); showFullCard(node,r.right+12,r.top+r.height/2); });
+    card.addEventListener('mouseleave',()=>{ if(!mouseOverFullCard) hideFullCard(); });
+}
+function _updateMiniCard(node,card){
+    const c=card||node.miniCard; if(!c||!node.raw) return;
+    const raw=node.raw;
+    c.innerHTML='<span class="cb tl"></span><span class="cb tr"></span><span class="cb bl"></span><span class="cb br"></span>'
+        +`<div class="mc-av">${raw.initials||node.label.slice(0,2)}</div>`
+        +'<div class="mc-body">'
+        +`<div class="mc-name">${node.label}</div>`
+        +`<div class="mc-role">${(raw.role||'').replace(/ @.*/,'').slice(0,22)}</div>`
+        +'</div><span class="mc-v">✓</span>';
+}
+
+// ── E key → edit hovered person ───────────────────────────────
+document.addEventListener('keydown', e=>{
+    if((e.key==='e'||e.key==='E')&&hoveredPersonNode&&!_bubblePanel.classList.contains('ep-visible')&&!_personPanel.classList.contains('ep-visible')){
+        openPersonPanel(hoveredPersonNode.id);
+    }
+});
+
+// ============================================================
+//  PATHFINDER
+// ============================================================
+const _pfWrap    = document.getElementById('pf-wrap');
+const _pfPill    = document.getElementById('pf-pill');
+const _pfPanel   = document.getElementById('pf-panel');
+const _pfFromIn  = document.getElementById('pf-from-input');
+const _pfToIn    = document.getElementById('pf-to-input');
+const _pfFromDD  = document.getElementById('pf-from-dd');
+const _pfToDD    = document.getElementById('pf-to-dd');
+const _pfFindBtn = document.getElementById('pf-find-btn');
+const _pfClearBtn= document.getElementById('pf-clear-btn');
+const _pfResult  = document.getElementById('pf-result');
+
+let _pfFromId = null, _pfToId = null;
+
+// Toggle pill
+_pfPill.addEventListener('click', e=>{ e.stopPropagation(); _pfPanel.classList.toggle('pf-open'); });
+document.addEventListener('click', e=>{ if(!_pfWrap.contains(e.target)) _pfPanel.classList.remove('pf-open'); });
+
+function _pfUpdateBtn(){ _pfFindBtn.disabled=!(_pfFromId&&_pfToId); }
+
+// Autocomplete factory
+function _pfMakeAC(input, dd, setId){
+    input.addEventListener('input', ()=>{
+        setId(null); _pfUpdateBtn(); input.classList.remove('pf-sel');
+        const q=input.value.trim().toLowerCase();
+        if(!q||!ALL_NODES.length){ dd.classList.remove('pf-open'); dd.innerHTML=''; return; }
+        const hits=ALL_NODES.filter(n=>n.label.toLowerCase().includes(q)).slice(0,6);
+        if(!hits.length){ dd.classList.remove('pf-open'); dd.innerHTML=''; return; }
+        dd.innerHTML=hits.map(n=>`<div class="pf-dd-item" data-id="${n.id}">${n.label}<em>${n.type.toUpperCase()}</em></div>`).join('');
+        dd.classList.add('pf-open');
+    });
+    dd.addEventListener('mousedown', e=>{
+        const item=e.target.closest('.pf-dd-item'); if(!item) return;
+        e.preventDefault();
+        const n=nodeMap[item.dataset.id]; if(!n) return;
+        input.value=n.label; input.classList.add('pf-sel');
+        setId(n.id); dd.classList.remove('pf-open'); dd.innerHTML=''; _pfUpdateBtn();
+    });
+    input.addEventListener('blur', ()=>setTimeout(()=>dd.classList.remove('pf-open'), 150));
+}
+_pfMakeAC(_pfFromIn, _pfFromDD, id=>{ _pfFromId=id; });
+_pfMakeAC(_pfToIn,   _pfToDD,   id=>{ _pfToId=id;   });
+
+// BFS shortest path — returns array of node IDs or null
+function _pfBFS(fromId, toId){
+    if(fromId===toId) return [fromId];
+    const adj={};
+    ALL_NODES.forEach(n=>{ adj[n.id]=[]; });
+    EDGES.forEach(e=>{
+        if(adj[e.from]) adj[e.from].push(e.to);
+        if(adj[e.to])   adj[e.to].push(e.from);
+    });
+    const queue=[[fromId]], visited=new Set([fromId]);
+    while(queue.length){
+        const path=queue.shift();
+        const cur=path[path.length-1];
+        for(const nb of (adj[cur]||[])){
+            if(!visited.has(nb)){
+                visited.add(nb);
+                const np=[...path,nb];
+                if(nb===toId) return np;
+                queue.push(np);
+            }
+        }
+    }
+    return null;
+}
+
+function _pfEdgeBetween(a,b){ return EDGES.find(e=>(e.from===a&&e.to===b)||(e.from===b&&e.to===a)); }
+
+// Apply visual highlight for a found path
+function _pfApplyHighlight(pathIds){
+    _pfClearHighlight();
+    const pathSet=new Set(pathIds);
+    const pathEdges=[];
+    for(let i=0;i<pathIds.length-1;i++){ const e=_pfEdgeBetween(pathIds[i],pathIds[i+1]); if(e) pathEdges.push(e); }
+    const pathEdgeSet=new Set(pathEdges);
+
+    // Save edge states
+    const savedEdges=EDGES.map(e=>({ e, baseOp:e.baseOp||0 }));
+    // Save node states
+    const savedNodes=ALL_NODES.map(n=>({
+        n,
+        coreColor: n.coreMat ? n.coreMat.color.getHex() : -1,
+        meshColor: (n.mesh&&!n.coreMat) ? n.mesh.material.color.getHex() : -1,
+        coreOp:    n.coreMat ? n.coreMat.opacity : 1,
+        meshOp:    (n.mesh&&!n.coreMat) ? n.mesh.material.opacity : 1,
+        scl:       n.mesh ? n.mesh.scale.x : 1,
+    }));
+
+    // Highlight path edges; dim others
+    EDGES.forEach(e=>{
+        if(!e.mat||!e.line) return;
+        if(pathEdgeSet.has(e)){
+            e.mat.color.setHex(0xFFD700); e.mat.opacity=1.0; e.baseOp=1.0;
+        } else {
+            e.mat.opacity=0.04; e.baseOp=0.04;
+        }
+    });
+
+    // Highlight path nodes; dim others
+    ALL_NODES.forEach(n=>{
+        if(!n.mesh) return;
+        if(pathSet.has(n.id)){
+            if(n.coreMat){ n.coreMat.color.setHex(0xFFD700); }
+            else          { n.mesh.material.color.setHex(0xFFD700); }
+            n.mesh.scale.setScalar(1.3);
+            if(n.miniCard) n.miniCard.style.boxShadow='0 0 16px rgba(255,215,0,.6),0 0 6px rgba(255,215,0,.3)';
+        } else {
+            if(n.coreMat){ n.coreMat.opacity=0.15; }
+            else          { n.mesh.material.opacity=0.15; }
+            if(n.wireMat) n.wireMat.opacity=0.03;
+            if(n.fillMat) n.fillMat.opacity=0.01;
+            if(n.glowMat) n.glowMat.opacity=0.005;
+            if(n.haloMat) n.haloMat.opacity=0.01;
+        }
+    });
+
+    // Add gold halos to path nodes
+    const goldHalos=[];
+    pathIds.forEach(id=>{
+        const n=nodeMap[id]; if(!n||!n.group) return;
+        const hr=(n.r||5)*2.8;
+        const hm=new THREE.MeshBasicMaterial({color:0xFFD700,transparent:true,opacity:0.14,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
+        const mesh=new THREE.Mesh(new THREE.SphereGeometry(hr,16,8),hm);
+        n.group.add(mesh); goldHalos.push({mesh,n});
+    });
+
+    // Traveling dots along path edges
+    pathEdges.forEach(e=>{
+        const fn=nodeMap[e.from], tn=nodeMap[e.to]; if(!fn||!tn) return;
+        const dotMat=new THREE.MeshBasicMaterial({color:0xFFD700,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false});
+        const dot=new THREE.Mesh(new THREE.SphereGeometry(1.5,8,8),dotMat);
+        pivot.add(dot);
+        _pfTravelers.push({dot,fromNode:fn,toNode:tn,t:Math.random(),speed:0.35+Math.random()*.25});
+    });
+
+    // Camera: frame all path nodes
+    const pts=pathIds.map(id=>nodeMap[id]).filter(Boolean).map(n=>n.group?n.group.position.clone():new THREE.Vector3(...n.pos));
+    if(pts.length){
+        const box=new THREE.Box3(); pts.forEach(p=>box.expandByPoint(p));
+        const ctr=new THREE.Vector3(); box.getCenter(ctr);
+        const sz=new THREE.Vector3(); box.getSize(sz);
+        zoomPos.copy(ctr); zoomRadTarget=Math.max(sz.length()*1.15,200); zoomActive=true; lastInteractMs=performance.now();
+    }
+
+    _pfHighlight={pathIds,pathEdges,goldHalos,savedEdges,savedNodes};
+}
+
+function _pfClearHighlight(){
+    if(!_pfHighlight) return;
+    const {goldHalos,savedEdges,savedNodes}=_pfHighlight;
+    savedEdges.forEach(({e,baseOp})=>{ if(!e.mat) return; e.baseOp=baseOp; });
+    savedNodes.forEach(({n,coreColor,meshColor,coreOp,meshOp,scl})=>{
+        if(!n.mesh) return;
+        n.mesh.scale.setScalar(scl||1);
+        if(n.coreMat){ if(coreColor!==-1) n.coreMat.color.setHex(coreColor); n.coreMat.opacity=coreOp; }
+        else if(n.mesh.material){ if(meshColor!==-1) n.mesh.material.color.setHex(meshColor); n.mesh.material.opacity=meshOp; }
+        if(n.wireMat) n.wireMat.opacity=0.18;
+        if(n.fillMat) n.fillMat.opacity=0.04;
+        if(n.glowMat) n.glowMat.opacity=0.025;
+        if(n.haloMat) n.haloMat.opacity=0.07;
+        if(n.miniCard) n.miniCard.style.boxShadow='';
+    });
+    goldHalos.forEach(({mesh,n})=>{ if(n.group) n.group.remove(mesh); });
+    _pfTravelers.forEach(({dot})=>pivot.remove(dot));
+    _pfTravelers=[];
+    _pfHighlight=null;
+}
+
+// Render result
+function _pfRenderResult(pathIds){
+    if(!pathIds){ _pfResult.innerHTML='<div class="pf-no-path">NO CONNECTION FOUND</div>'; return; }
+    const parts=[];
+    for(let i=0;i<pathIds.length;i++){
+        const n=nodeMap[pathIds[i]];
+        parts.push(`<span class="pf-hop-n">${n?n.label:pathIds[i]}</span>`);
+        if(i<pathIds.length-1){
+            const e=_pfEdgeBetween(pathIds[i],pathIds[i+1]);
+            parts.push(`<span class="pf-hop-e">${e&&e.label?e.label:'→'}</span>`);
+        }
+    }
+    const hops=pathIds.length-1;
+    _pfResult.innerHTML=`<div class="pf-chain">${parts.join('')}</div>`
+        +`<div class="pf-hops">${hops} HOP${hops!==1?'S':''} · PATH LENGTH ${pathIds.length}</div>`;
+}
+
+_pfFindBtn.addEventListener('click', ()=>{
+    if(!_pfFromId||!_pfToId) return;
+    const path=_pfBFS(_pfFromId,_pfToId);
+    _pfRenderResult(path);
+    if(path) _pfApplyHighlight(path);
+    else _pfClearHighlight();
+});
+
+_pfClearBtn.addEventListener('click', ()=>{
+    _pfClearHighlight();
+    _pfFromId=null; _pfToId=null;
+    _pfFromIn.value=''; _pfToIn.value='';
+    _pfFromIn.classList.remove('pf-sel'); _pfToIn.classList.remove('pf-sel');
+    _pfResult.innerHTML=''; _pfUpdateBtn();
+});
+
+// ── Gesture Mode ─────────────────────────────────────────────
+let _gmActive = false;
+;(function(){
+  // Hide on mobile
+  if(/Mobi|Android/i.test(navigator.userAgent)){
+    const b=document.getElementById('gm-toggle'); if(b) b.style.display='none'; return;
+  }
+
+  const _gmBtn   = document.getElementById('gm-toggle');
+  const _gmOverlay = document.getElementById('gm-overlay');
+  const _gmVideo = document.getElementById('gm-video');
+  const _gmCanvas= document.getElementById('gm-canvas');
+  const _gmHud   = document.getElementById('gm-hud');
+  const _gmCursor= document.getElementById('gm-cursor');
+  const _gmDwell = document.getElementById('gm-dwell');
+  const _gmFlash = document.getElementById('gm-flash');
+  const _gmCtx   = _gmCanvas ? _gmCanvas.getContext('2d') : null;
+  const _gmDCtx  = _gmDwell  ? _gmDwell.getContext('2d')  : null;
+
+  // ── State ──
+  let _gmHands = null, _gmCamera = null;
+  let _gmDwellStart = 0, _gmDwellTarget = null;
+  let _gmLastGesture = '', _gmFlashTimer = 0;
+  let _gmNoHandTimer = null, _gmNoHandWarned = false;
+  let _gmPrevX = null, _gmPrevY = null;
+  let _gmPinchRef = null;
+  let _gmLastSwipe = 0;
+  let _gmFPS = 0, _gmFPSt = 0, _gmFPSn = 0;
+  let _gmModelC = 1; // model complexity, may reduce
+  let _gmClapAnim = false, _gmClapExitStarted = false;
+  let _gmPrevBothFist = false, _gmLastClap = 0;
+
+  // Connections for skeleton (MediaPipe hand connections)
+  const _GM_C = [
+    [0,1],[1,2],[2,3],[3,4],
+    [5,6],[6,7],[7,8],
+    [9,10],[10,11],[11,12],
+    [13,14],[14,15],[15,16],
+    [17,18],[18,19],[19,20],
+    [0,5],[5,9],[9,13],[13,17],[0,17]
+  ];
+
+  // ── Helpers ──
+  function _gmOpen(lm){ // open hand: all fingertips above MCP
+    const tips=[4,8,12,16,20], mcps=[2,5,9,13,17];
+    let cnt=0;
+    for(let i=1;i<5;i++) if(lm[tips[i]].y < lm[mcps[i]].y) cnt++;
+    return cnt>=3;
+  }
+  function _gmPoint(lm){ // index extended, others curled
+    const idx_up = lm[8].y < lm[6].y;
+    const mid_dn = lm[12].y > lm[10].y;
+    const rng_dn = lm[16].y > lm[14].y;
+    const pnk_dn = lm[20].y > lm[18].y;
+    return idx_up && mid_dn && rng_dn && pnk_dn;
+  }
+  function _gmPinch(lm){ // index tip near thumb tip
+    const dx=lm[4].x-lm[8].x, dy=lm[4].y-lm[8].y;
+    return Math.sqrt(dx*dx+dy*dy) < 0.07;
+  }
+  function _gmFist(lm){ // all 4 fingertips below their PIP joints (curled)
+    return lm[8].y>lm[6].y && lm[12].y>lm[10].y && lm[16].y>lm[14].y && lm[20].y>lm[18].y;
+  }
+
+  function _gmFlashMsg(msg){
+    _gmFlash.textContent=msg;
+    _gmFlash.style.display='block';
+    _gmFlash.style.opacity='1';
+    clearTimeout(_gmFlashTimer);
+    _gmFlashTimer=setTimeout(()=>{
+      _gmFlash.style.opacity='0';
+      setTimeout(()=>{ _gmFlash.style.display='none'; },300);
+    },1000);
+  }
+
+  function _gmDrawSk(lm, lm2, goldOverride){
+    if(!_gmCtx) return;
+    const w=240, h=180;
+    _gmCtx.clearRect(0,0,w,h);
+    const sk = goldOverride ? 'rgba(255,215,0,0.85)' : 'rgba(0,200,255,0.85)';
+    const dt = goldOverride ? 'rgba(255,215,0,0.9)'  : 'rgba(0,255,154,0.9)';
+    function drawOne(landmarks){
+      _gmCtx.strokeStyle=sk; _gmCtx.lineWidth=1.5;
+      _GM_C.forEach(([a,b])=>{
+        _gmCtx.beginPath();
+        _gmCtx.moveTo((1-landmarks[a].x)*w, landmarks[a].y*h);
+        _gmCtx.lineTo((1-landmarks[b].x)*w, landmarks[b].y*h);
+        _gmCtx.stroke();
+      });
+      landmarks.forEach(p=>{
+        _gmCtx.beginPath();
+        _gmCtx.arc((1-p.x)*w, p.y*h, 2.5, 0, Math.PI*2);
+        _gmCtx.fillStyle=dt; _gmCtx.fill();
+      });
+    }
+    drawOne(lm);
+    if(lm2) drawOne(lm2);
+  }
+
+  function _gmUpdCursor(x, y, dwellPct){
+    // x,y in screen coords
+    _gmCursor.style.left = x+'px';
+    _gmCursor.style.top  = y+'px';
+    _gmCursor.style.display = 'block';
+
+    if(!_gmDCtx) return;
+    const sz=60, cx=sz/2, cy=sz/2, r=22;
+    _gmDCtx.clearRect(0,0,sz,sz);
+    if(dwellPct > 0){
+      _gmDCtx.strokeStyle='rgba(0,200,255,0.85)';
+      _gmDCtx.lineWidth=3;
+      _gmDCtx.beginPath();
+      _gmDCtx.arc(cx,cy,r,-Math.PI/2, -Math.PI/2 + dwellPct*Math.PI*2);
+      _gmDCtx.stroke();
+    }
+  }
+
+  function _gmResults(results){
+    // FPS
+    const now=performance.now();
+    _gmFPSn++;
+    if(now-_gmFPSt > 1000){ _gmFPS=_gmFPSn; _gmFPSn=0; _gmFPSt=now; }
+
+    const hands = results.multiHandLandmarks || [];
+    const handy = results.multiHandedness || [];
+
+    // No-hand warning
+    if(hands.length===0){
+      if(!_gmNoHandWarned){
+        if(!_gmNoHandTimer) _gmNoHandTimer=setTimeout(()=>{ _gmHud.textContent='NO HANDS DETECTED'; _gmNoHandWarned=true; },3000);
+      }
+      _gmCursor.style.display='none';
+      _gmPrevX=null; _gmPrevY=null; _gmPinchRef=null;
+      return;
+    }
+    clearTimeout(_gmNoHandTimer); _gmNoHandTimer=null; _gmNoHandWarned=false;
+    _gmHud.textContent=`FPS ${_gmFPS} · ${hands.length>1?'2 HANDS':'1 HAND'}`;
+
+    const lm = hands[0];
+    // Index fingertip screen position (mirrored)
+    const ipx = (1-lm[8].x)*window.innerWidth;
+    const ipy = lm[8].y*window.innerHeight;
+
+    // Draw skeleton on feed canvas (gold during clap animation)
+    _gmDrawSk(lm, hands.length>1?hands[1]:null, _gmClapAnim);
+
+    const isOpen  = _gmOpen(lm);
+    const isPoint = _gmPoint(lm);
+    const isPinch = _gmPinch(lm);
+
+    // ── Two-hand gestures ──
+    if(hands.length>=2){
+      const lm2=hands[1];
+
+      // Clap/dab: both fists, wrists close → collapse exit
+      const bothFist = _gmFist(lm) && _gmFist(lm2);
+      const wdx=lm[0].x-lm2[0].x, wdy=lm[0].y-lm2[0].y;
+      const wristDist=Math.sqrt(wdx*wdx+wdy*wdy);
+      const isClapNow = bothFist && wristDist < 0.2;
+      if(isClapNow && !_gmPrevBothFist && now-_gmLastClap>800){
+        if(drillState && drillState.phase==='inside'){
+          _gmLastClap=now;
+          _gmClapExitStarted=false;
+          _gmHud.textContent='CLAP — COLLAPSING';
+          setTimeout(()=>{ if(_gmHud) _gmHud.textContent=`FPS ${_gmFPS} · 2 HANDS`; },600);
+          _gmFlashMsg('COLLAPSE');
+          _gmDoCollapse();
+        }
+      }
+      _gmPrevBothFist=isClapNow;
+
+      // Two-hand open: toggle pathfinder
+      if(_gmOpen(lm) && _gmOpen(lm2)){
+        if(_gmLastGesture!=='twohands'){
+          _gmLastGesture='twohands';
+          _gmFlashMsg('PATHFINDER');
+          const pill=document.getElementById('pf-pill');
+          if(pill) pill.click();
+        }
+        _gmPrevX=null; _gmPrevY=null;
+        _gmUpdCursor(ipx,ipy,0);
+        return;
+      }
+    } else {
+      _gmPrevBothFist=false;
+    }
+
+    // ── Swipe left to dismiss/clear/exit ──
+    if(isOpen && _gmPrevX!==null){
+      const dx = lm[9].x - _gmPrevX; // wrist moving right in camera = leftward on screen (mirrored)
+      if(dx > 0.08 && now-_gmLastSwipe > 800){
+        _gmLastSwipe=now; _gmLastGesture='swipe';
+        _gmFlashMsg('SWIPE LEFT');
+        // Close pathfinder if open
+        const panel=document.getElementById('pf-panel');
+        if(panel && panel.style.display!=='none'){
+          document.getElementById('pf-pill').click();
+        } else if(drillState && drillState.phase==='inside'){
+          // Exit cluster
+          const backB=document.getElementById('back-btn'); if(backB) backB.click();
+        } else {
+          // Clear pathfinder highlight
+          _pfClearHighlight && _pfClearHighlight();
+        }
+        _gmPrevX=null; _gmPrevY=null;
+        return;
+      }
+    }
+
+    // ── Open-hand rotate: Δposition → orbit ──
+    if(isOpen && !isPinch){
+      _gmDwellStart=0; _gmDwellTarget=null;
+      const wx = lm[9].x, wy = lm[9].y; // wrist anchor
+      if(_gmPrevX!==null){
+        const dx = wx-_gmPrevX, dy = wy-_gmPrevY;
+        // mirrored + reversed: hand moves right → graph rotates right (push-globe feel)
+        orbitTheta += dx * 4.0;
+        orbitPhi    = Math.max(0.18, Math.min(Math.PI-0.18, orbitPhi + dy*4.0));
+        velTheta=0; velPhi=0;
+        applyCameraOrbit();
+      }
+      _gmPrevX=wx; _gmPrevY=wy;
+      _gmPinchRef=null;
+      _gmUpdCursor(ipx,ipy,0);
+      return;
+    }
+
+    // ── Pinch zoom: hand Y → orbitRadius 90–500 ──
+    if(isPinch){
+      _gmDwellStart=0; _gmDwellTarget=null;
+      const hy=lm[9].y; // wrist Y: near top(0)=far, near bottom(1)=close
+      orbitRadius = 90 + hy * (500-90);
+      applyCameraOrbit();
+      _gmPrevX=null; _gmPrevY=null; _gmPinchRef=null;
+      _gmUpdCursor(ipx,ipy,0);
+      return;
+    }
+
+    // ── Point + dwell to enter cluster ──
+    if(isPoint){
+      _gmPrevX=null; _gmPrevY=null;
+      // Raycast at fingertip position
+      const ndcX = (ipx/window.innerWidth)*2-1;
+      const ndcY = -(ipy/window.innerHeight)*2+1;
+      raycaster.setFromCamera(new THREE.Vector2(ndcX,ndcY), camera);
+      const hits = raycaster.intersectObjects(nodeMeshes, false);
+      let hoveredNode = null;
+      if(hits.length){
+        const h=hits[0].object;
+        hoveredNode = CLUSTERS.find(c=>c.group && c.group.children.includes(h)) || null;
+        if(!hoveredNode) hoveredNode = CLUSTERS.find(c=>c.coreMesh===h) || null;
+      }
+
+      if(hoveredNode){
+        if(_gmDwellTarget !== hoveredNode){
+          _gmDwellTarget=hoveredNode; _gmDwellStart=now;
+        }
+        const pct=Math.min(1,(now-_gmDwellStart)/1200);
+        _gmUpdCursor(ipx,ipy,pct);
+        if(pct>=1 && !drillState){
+          _gmFlashMsg('ENTER');
+          _gmDwellStart=0; _gmDwellTarget=null;
+          enterBubble && enterBubble(hoveredNode);
+        }
+      } else {
+        _gmDwellTarget=null; _gmDwellStart=0;
+        _gmUpdCursor(ipx,ipy,0);
+      }
+      return;
+    }
+
+    // Default
+    _gmPrevX=null; _gmPrevY=null; _gmDwellTarget=null;
+    _gmUpdCursor(ipx,ipy,0);
+  }
+
+  function _gmDoCollapse(){
+    if(!drillState || drillState.phase!=='inside') return;
+    const cl = drillState.cl;
+    const innerNodes = INNERS.filter(n=>n.parent===cl.id);
+    const clCenter = new THREE.Vector3(cl.pos[0], cl.pos[1], cl.pos[2]);
+    const startT = performance.now();
+
+    // Capture current positions (nodes are at their drill-expanded inner positions)
+    const nodeStartPos = innerNodes.map(n=>n.group.position.clone());
+
+    // Capture edge opacities for edges touching this cluster's inner nodes
+    const innerIds = new Set(innerNodes.map(n=>n.id));
+    innerIds.add(cl.id);
+    const edgeStartOp = EDGES.map(e=>e.mat?e.mat.opacity:0);
+
+    // Step 1: Collapse mini cards immediately (CSS)
+    innerNodes.forEach(n=>{
+      if(!n.miniCard) return;
+      clearTimeout(n._cardTimer);
+      n.miniCard.style.animation='none';
+      n.miniCard.style.transition='opacity 0.3s ease-in, transform 0.3s ease-in';
+      n.miniCard.style.opacity='0';
+      n.miniCard.style.transform='scale(0)';
+      n._cardTimer=setTimeout(()=>{ n.miniCard.style.display='none'; n.miniCard.style.transition=''; },310);
+    });
+    // Restore HUD immediately
+    backBtn.style.display='none';
+    breadcrumb.style.display='none';
+    hudEl.style.opacity='1';
+    legendEl.style.opacity='1';
+    hintEl.style.opacity='1';
+
+    _gmClapAnim=true;
+    let ringMesh=null;
+
+    function animFrame(){
+      const elapsed=performance.now()-startT;
+
+      // 0–300ms: squeeze dept/person node scales to 0
+      if(elapsed<=300){
+        const s=Math.max(0, 1-elapsed/300);
+        innerNodes.forEach(n=>{ if(n.group) n.group.scale.setScalar(s); });
+      }
+
+      // 300–600ms: implode toward cluster center
+      if(elapsed>300 && elapsed<=600){
+        const t=Math.min((elapsed-300)/300, 1);
+        innerNodes.forEach((n,i)=>{ if(n.group) n.group.position.lerpVectors(nodeStartPos[i], clCenter, t); });
+      }
+
+      // 0–600ms: fade inner edges
+      if(elapsed<=600){
+        const fadeT=Math.max(0, 1-elapsed/600);
+        EDGES.forEach((edge,i)=>{
+          if(!edge.mat||!edge.line) return;
+          if(innerIds.has(edge.from)||innerIds.has(edge.to)){
+            edge.mat.opacity=edgeStartOp[i]*fadeT;
+          }
+        });
+      }
+
+      // 600–800ms: bubble pulse + shockwave ring
+      if(elapsed>=600){
+        if(!ringMesh){
+          const rg=new THREE.RingGeometry(cl.r*0.8, cl.r*1.0, 32);
+          const rm=new THREE.MeshBasicMaterial({color:0x00C8FF,transparent:true,opacity:0.6,side:THREE.DoubleSide});
+          ringMesh=new THREE.Mesh(rg,rm);
+          ringMesh.position.set(cl.pos[0],cl.pos[1],cl.pos[2]);
+          ringMesh.lookAt(camera.position);
+          pivot.add(ringMesh);
+          cl.group.scale.setScalar(1.4);
+        }
+        const pt=Math.min((elapsed-600)/200, 1);
+        ringMesh.scale.setScalar(1+pt*2);
+        ringMesh.material.opacity=0.6*(1-pt);
+        // scale punch: up to 1.4 at pt=0, back to 1.0 at pt=1
+        cl.group.scale.setScalar(pt<0.5 ? 1.4 : 1.4-(pt-0.5)*0.8);
+      }
+
+      // 500ms: start normal camera exit (overlapping)
+      if(elapsed>=500 && !_gmClapExitStarted){
+        _gmClapExitStarted=true;
+        exitBubble();
+      }
+
+      if(elapsed<800){
+        requestAnimationFrame(animFrame);
+      } else {
+        // Cleanup ring
+        if(ringMesh){
+          ringMesh.geometry.dispose();
+          ringMesh.material.dispose();
+          pivot.remove(ringMesh);
+          ringMesh=null;
+        }
+        cl.group.scale.setScalar(1);
+        // Restore edge opacities (finishExit will also restore, belt-and-suspenders)
+        EDGES.forEach((edge,i)=>{ if(edge.mat&&edge.line) edge.mat.opacity=edgeStartOp[i]; });
+        _gmClapAnim=false;
+      }
+    }
+    requestAnimationFrame(animFrame);
+  }
+
+  function _gmStart(){
+    if(typeof Hands==='undefined' || typeof Camera==='undefined'){
+      alert('Gesture Mode unavailable — MediaPipe failed to load. Check your connection and try again.');
+      _gmActive=false;
+      _gmBtn.classList.remove('gm-active');
+      return;
+    }
+    _gmHands = new Hands({locateFile: f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+    _gmHands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: _gmModelC,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.6
+    });
+    _gmHands.onResults(_gmResults);
+
+    _gmCamera = new Camera(_gmVideo, {
+      onFrame: async()=>{ if(_gmHands) await _gmHands.send({image:_gmVideo}); },
+      width: 320, height: 240
+    });
+    _gmCamera.start().then(()=>{
+      _gmHud.textContent='READY';
+    }).catch(err=>{
+      if(err.name==='NotAllowedError'||err.name==='PermissionDeniedError'){
+        alert('Webcam access denied. Enable camera permissions and try again.');
+      } else {
+        alert('Could not start camera: '+err.message);
+      }
+      _gmStop();
+    });
+  }
+
+  function _gmStop(){
+    _gmActive=false;
+    if(_gmCamera){ try{ _gmCamera.stop(); }catch(e){} _gmCamera=null; }
+    if(_gmHands){ try{ _gmHands.close(); }catch(e){} _gmHands=null; }
+    _gmBtn.classList.remove('gm-active');
+    _gmOverlay.style.display='none';
+    _gmCursor.style.display='none';
+    if(_gmCtx) _gmCtx.clearRect(0,0,240,180);
+    _gmHud.textContent='INITIALIZING...';
+    clearTimeout(_gmNoHandTimer); _gmNoHandTimer=null; _gmNoHandWarned=false;
+  }
+
+  if(!_gmBtn) return;
+  _gmBtn.addEventListener('click', ()=>{
+    if(_gmActive){
+      _gmStop();
+    } else {
+      _gmActive=true;
+      _gmBtn.classList.add('gm-active');
+      _gmOverlay.style.display='flex';
+      _gmStart();
+    }
+  });
+})();
+
+// ── Boot ──────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
